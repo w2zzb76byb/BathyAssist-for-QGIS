@@ -1,0 +1,28 @@
+[general]
+name=RiverXS for QGIS
+description=Bathymetric change analysis and cross-sections for repeat sonar surveys
+about=Experimental research tool for water-level correction, supported riverbed change volumes and cross-sections. Japanese UI in Japanese QGIS and English elsewhere. English and Japanese documentation. Requires QGIS Python 3.10+ with NumPy, SciPy, Matplotlib, ContourPy (contours), GDAL/OGR and PROJ. Use WGS84 sonar CSV and supported water XLSX or validated corrected points. Verify the vertical datum and common support.
+version=0.8-alpha
+qgisMinimumVersion=3.40
+qgisMaximumVersion=4.99
+experimental=True
+author=Ryuna Abe
+email=riverxs.qgis@gmail.com
+homepage=https://github.com/w2zzb76byb/RiverXS-for-QGIS#readme
+repository=https://github.com/w2zzb76byb/RiverXS-for-QGIS
+tracker=https://github.com/w2zzb76byb/RiverXS-for-QGIS/issues
+license=GPL-3.0-or-later
+category=Vector
+icon=icon.svg
+tags=bathymetry,sediment,river,sonar,cross-section
+changelog=0.8-alpha: English and Japanese interface and figures, outline-only analysis boundaries.
+    0.7.3-alpha: Datum status, shared datum display and section naming.
+    0.7.2-alpha: Limit grid outlines to applicable cells.
+    0.7.1-alpha: Editable import dialog and datum labels.
+    0.7-alpha: Explicit inputs, saved-grid controls, consistent support colours, layout focus and boundary diagnostics.
+    0.6-alpha: Support review, overlay order, independent dates and reference figures.
+    0.5-alpha: Raster-first display, parallel constraints and datum checks.
+    0.4-alpha: Candidate integration, map editing, research cross-sections and derived layouts.
+    0.3-alpha: Map boundaries, support diagnostics, local EN GeoTIFF and contours.
+    0.2.1-alpha: Release preparation.
+    0.2-alpha: Layer-based inputs and deferred layouts.

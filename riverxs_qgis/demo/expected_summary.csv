@@ -1,0 +1,2 @@
+﻿status,from_date,to_date,epsilon_m,common_m2,deposit_m2,erosion_m2,within_m2,deposit_m3,erosion_m3,net_m3,mean_m,only_before_m2,only_after_m2,neither_m2,domain_m2,coverage
+暫定プレビュー（領域または高さ基準未確認）,2000-01-01,2000-01-02,0,678.25,324.25,354.0,0.0,25.823263428024234,31.56925205375419,-5.745988625729957,-0.00847178566270543,81.75,40.0,61.0,,

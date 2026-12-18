@@ -1,0 +1,284 @@
+{
+  "demo": {
+    "origin": [
+      10.0,
+      -150.0
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 3,
+      "radius": 1.5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "ecfbe20a6cb5b8e2c64ccac7254954f6fd6c99c394705fb9d6264f0fa343d980",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "191252c84916bd0a155f5eae843d0d64076449098cc4b60ecf4cf16badf011cc"
+    },
+    "holes": 1,
+    "cells": 2713,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 678.25,
+      "deposit_m2": 324.25,
+      "erosion_m2": 354.0,
+      "within_m2": 0.0,
+      "deposit_m3": 25.82326342802416,
+      "erosion_m3": 31.569252053754113,
+      "net_m3": -5.745988625729954,
+      "mean_m": -0.008471785662705424,
+      "only_before_m2": 81.75,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "fixed_loose": {
+    "origin": [
+      10.0,
+      -150.0
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "ecfbe20a6cb5b8e2c64ccac7254954f6fd6c99c394705fb9d6264f0fa343d980",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "94bab70e8eb24af2866c5e383b974a1b9e59a3b11f443c6a3fcb0c5df51a2988"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.82326342802416,
+      "erosion_m3": 36.97234723159154,
+      "net_m3": -11.149083803567382,
+      "mean_m": -0.015484838616065809,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "auto_tight": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 3,
+      "radius": 1.5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "0e8259ce581f590e1483eed24b4944abcf42e5e41b2fb849b3801a120de39172"
+    },
+    "holes": 1,
+    "cells": 2716,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 679.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 354.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823269098958175,
+      "erosion_m3": 31.745469070494845,
+      "net_m3": -5.922199971536671,
+      "mean_m": -0.008721943993426613,
+      "only_before_m2": 81.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "manual": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "a47053f04f60dadb98024333e00f4206eb42b9309efcfe010febee55abc2cdf6"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823269098958175,
+      "erosion_m3": 36.972353318282,
+      "net_m3": -11.149084219323829,
+      "mean_m": -0.015484839193505318,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "reuse": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "a47053f04f60dadb98024333e00f4206eb42b9309efcfe010febee55abc2cdf6"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823269098958175,
+      "erosion_m3": 36.972353318282,
+      "net_m3": -11.149084219323829,
+      "mean_m": -0.015484839193505318,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "threshold": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0.1,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "a47053f04f60dadb98024333e00f4206eb42b9309efcfe010febee55abc2cdf6"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "暫定プレビュー（領域または高さ基準未確認）",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0.1,
+      "common_m2": 720.0,
+      "deposit_m2": 115.5,
+      "erosion_m2": 159.75,
+      "within_m2": 444.75,
+      "deposit_m3": 17.860947196006524,
+      "erosion_m3": 28.315408448022676,
+      "net_m3": -10.454461252016152,
+      "mean_m": -0.014520085072244655,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  }
+}

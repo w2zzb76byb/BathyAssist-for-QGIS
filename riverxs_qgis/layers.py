@@ -1,0 +1,187 @@
+"""QGIS main-thread adapters for immutable datasets."""
+from .i18n import tr as _t
+import csv,tempfile,uuid,os
+from pathlib import Path
+from qgis.core import (Qgis,QgsProject,QgsVectorLayer,QgsCoordinateTransform,QgsCoordinateReferenceSystem,
+    QgsGeometry,QgsPointXY,QgsMarkerSymbol,QgsRuleBasedRenderer,QgsRectangle,NULL)
+from . import workflow as w, presentation as view, lines
+def method_name(m):
+    return {'line':_t('測線測量'),'area':_t('面測量')}.get(m.get('method'),_t('方式未確認'))
+
+def datum_status(m):
+    if not (m.get('datum') or '').strip():return _t('基準名未登録')
+    if not (m.get('evidence') or '').strip() or (m.get('datum_revision') or {}).get('state')=='name_only':
+        return _t('基準名登録済・根拠未確認')
+    return _t('基準確認済')
+
+def tag(layer,m,role,index):
+    for k,v in dict(role=role,run=m['run_id'],index=index).items():layer.setCustomProperty('riverxs/'+k,v)
+    if role in ('point','bed','raw'):
+        date=m['info']['date'] if role=='raw' else m['surveys'][index]['date']
+        layer.setCustomProperty('riverxs/date',date)
+        if role!='raw':
+            layer.setCustomProperty('riverxs/datum',m.get('datum') or _t('未登録'))
+            layer.setCustomProperty('riverxs/reference',datum_status(m))
+    layer.setReadOnly(True)
+def role(layer):return layer.customProperty('riverxs/role','') if layer else ''
+def checked(layer):
+    if not isinstance(layer,QgsVectorLayer) or not layer.isValid():raise ValueError(_t('無効なレイヤです。01で元の成果を再登録してください。'))
+    if layer.isEditable():raise ValueError(layer.name()+_t(' は編集中です。編集内容を確認し、保存または取消して編集を終了してください。'))
+    if layer.subsetString():raise ValueError(layer.name()+_t(' のフィルタを解除してください。'))
+    if not layer.crs().isValid():raise ValueError(layer.name()+_t(' の座標参照系を元資料で確認してください。'))
+def binding(layer,preview=False):
+    checked(layer)
+    p=Path(layer.source().split('|')[0]);root=p.parent.parent
+    if not (root/'manifest.json').is_file():raise ValueError(_t('manifest.json が見つかりません。01から再登録してください。'))
+    m=w.manifest(root/'manifest.json');i=int(layer.customProperty('riverxs/index'))
+    if layer.crs().authid()!='EPSG:4326' or layer.customProperty('riverxs/run')!=m['run_id']:raise ValueError(_t('成果IDまたはCRSが異なります。'))
+    rel=m['surveys'][i]['points'] if role(layer)=='point' else m['grid']
+    if preview:
+        if (root/rel).resolve()!=p.resolve():raise ValueError(_t('レイヤの保存元が異なります。'))
+        return root,m,i
+    if w.resolve(root,m,rel).resolve()!=p.resolve():raise ValueError(_t('元レイヤと異なります。'))
+    return root,m,i
+def source(layer):
+    root,m,i=binding(layer)
+    if role(layer) not in ('point','bed'):raise ValueError(_t('補正済み点または河床面を指定してください。'))
+    return w.resolve(root,m,m['surveys'][i]['csv']), (root,m,i)
+def attach(root,m):
+    project=QgsProject.instance();created=[];groups=[]
+    try:
+        for i,s in enumerate(m['surveys']):
+            if not s.get('points'):continue
+            p=w.resolve(root,m,s['points'])
+            l=QgsVectorLayer(str(p),s['date']+' '+method_name(m)+' '+datum_status(m)+_t(' 補正済み測点 ')+s['survey_id'][:5],'ogr')
+            if not l.isValid() or l.featureCount()!=s['total']:raise ValueError(_t('点レイヤの登録失敗'))
+            tag(l,m,'point',i)
+            base=QgsRuleBasedRenderer.Rule(None)
+            levels=[(_t('水深無効'),'"depth_valid" IS NULL OR "depth_valid" <> 1','#b94122'),
+                    (_t('水位対象外'),""" "depth_valid" = 1 AND coalesce("water_coverage",'') <> 'in_range' """,'#8161ad'),
+                    (_t('要確認'),""" "depth_valid" = 1 AND "water_coverage" = 'in_range' AND coalesce("review_depth_flag",1) <> 0 """,'#e49214'),
+                    (_t('通常'),""" "depth_valid" = 1 AND "water_coverage" = 'in_range' AND "review_depth_flag" = 0 """,'#067f9b')]
+            for title,expr,color in levels:
+                if 'categories' in s:
+                    n=sum(n for key,n in s['categories'].items() if _t(key)==title)
+                    if not n:continue
+                    title+=f' ({n})'
+                symbol=QgsMarkerSymbol.createSimple({'color':color,'size':'1.65','outline_style':'no'})
+                rule=QgsRuleBasedRenderer.Rule(symbol);rule.setLabel(title);rule.setFilterExpression(expr);base.appendChild(rule)
+            l.setRenderer(QgsRuleBasedRenderer(base))
+            group=project.layerTreeRoot().insertGroup(0,'RiverXS / '+s['date']+' '+method_name(m)+' '+s['survey_id'][:5])
+            groups.append(group);project.addMapLayer(l,False);created.append(l);group.addLayer(l)
+        if 'area' in m:
+            layers,_=view.render(root,m['area'],path=w.resolve(root,m,m['grid']),register_only=True)
+            created.extend(layers)
+            for j,l in enumerate(layers):
+                tag(l,m,['bed','bed','change','support'][j],j)
+                l.setName((m['surveys'][j]['date'] if j<2 else m['tag'])+' '+l.name()+' '+m['run_id'][:5])
+        from .overlay import front
+        front()
+        return created
+    except Exception:
+        project.removeMapLayers([v.id() for v in created])
+        for g in groups:project.layerTreeRoot().removeChildNode(g)
+        raise
+
+def figures(layer,kind='four',dpi=300):
+    root,m,_=binding(layer);meta=m['area']
+    w.validate(root,derived=True)
+    w.resolve(root,m,'area/metadata.json')
+    # Run directories already isolate identities. Use short readable subfolders.
+    caption = _t('四分割図') if kind=='four' else _t('横断図')
+    stem=m['tag']+'_'+kind+'_'+caption
+    name=stem
+    serial=1
+    while (root/name).exists() or (root/name).is_symlink():
+        serial+=1
+        name=f'{stem}_{serial:02d}'
+    layout=None
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        out=Path(temp)/name;out.mkdir()
+        if kind=='four':
+            candidates=[l for l in QgsProject.instance().mapLayers().values() if role(l) in ('bed','change','support') and l.customProperty('riverxs/run')==m['run_id']]
+            by_index={int(l.customProperty('riverxs/index')):l for l in candidates}
+            if set(by_index)!={0,1,2,3}:raise ValueError(_t('01 から解析フォルダを再登録してください。'))
+            layers=[by_index[i] for i in range(4)]
+            if any(binding(l)[0]!=root for l in layers):raise ValueError(_t('異なる解析結果が混在しています。'))
+            if layers[0].customProperty('riverxs/style05'):
+                from . import display_grid as dg
+                rasters,display,stacks=dg.apply(root,m,layers,dg.settings(layers[0]))
+                _,layout=view.render(root,display,existing=rasters,output=out,dpi=dpi,stacks=stacks)
+            else:
+                originals=[(l.renderer().clone(),l.opacity()) for l in layers]
+                try:
+                    # Lock original numerical colour ranges in the layout, preserve custom map styles.
+                    for j,l in enumerate(layers):
+                        limit=meta['limit'] or 0
+                        tmp_layer=view.styled(root/m['grid'],['before_m','after_m','delta_m','support'][j],'temp',
+                             meta['range'] if j<2 else [-limit,limit], [view.BED,view.BED,view.CHANGE,view.SUPPORT][j])
+                        renderer=tmp_layer.renderer().clone()
+                        l.setRenderer(renderer)
+                        from .spatial_ui import visibility
+                        visibility([l],l.customProperty('riverxs/grid',False),False)
+                    _,layout=view.render(root,meta,path=root/m['grid'],existing=layers,output=out,dpi=dpi)
+                finally:
+                    for l,(r,alpha) in zip(layers,originals):l.setRenderer(r);l.setOpacity(alpha)
+        else:
+            if 'sections' not in m:raise ValueError(_t('05 の断面解析結果を指定してください。'))
+            view.profile_charts(out,meta,w.resolve(root,m,m['sections']))
+        for f in list(out.iterdir()):
+            # Keep the run tag and provide a readable, localised name outside the run.
+            base = name if kind=='four' else name+'_'+f.stem.removeprefix('profile_')
+            f.rename(out/(base+f.suffix))
+        if (root/name).exists() or (root/name).is_symlink():raise ValueError(_t('保存先名が重複しました。再実行してください。'))
+        out.rename(root/name)
+    return root/name,layout
+
+def polygon(layer,exclude):
+    if not layer:
+        if exclude:
+            checked(exclude);rings=lines.region(exclude)
+            if len(rings)!=1:raise ValueError(_t('除外領域は穴なし1件を選択してください。'))
+            return [[],rings[0]]
+        return None
+    checked(layer);rings=lines.region(layer)
+    if exclude:
+        checked(exclude);other=lines.region(exclude)
+        if len(other)!=1:raise ValueError(_t('除外ポリゴン内の穴には未対応です。'))
+        rings+=other
+    g=QgsGeometry.fromPolygonXY([[QgsPointXY(x,y) for y,x in r+[r[0]]] for r in rings])
+    if not g.isGeosValid():raise ValueError(_t('外周と除外領域の交差・重複を確認してください。'))
+    return rings
+
+def snapshot(layer,path,mapping):
+    checked(layer)
+    if layer.geometryType()!=Qgis.GeometryType.Point or not all(mapping.get(k) for k in w.REQUIRED[2:]):
+        raise ValueError(_t('点レイヤと品質・標高・参照・行IDの割当が必要です。'))
+    tr=QgsCoordinateTransform(layer.crs(),QgsCoordinateReferenceSystem('EPSG:4326'),QgsProject.instance())
+    with path.open('x',encoding='utf-8-sig',newline='') as f:
+        cols=['latitude','longitude',*mapping]
+        writer=csv.DictWriter(f,fieldnames=cols);writer.writeheader()
+        for feat in layer.getFeatures():
+            row={k:('' if feat[v]==NULL else str(feat[v])) for k,v in mapping.items()}
+            if row['gps_valid']=='1':
+                geom=feat.geometry()
+                if geom.isEmpty() or geom.isMultipart():raise ValueError(_t('単一の有効点が必要です。'))
+                pt=tr.transform(geom.asPoint())
+                if not w.c._is_valid_xy(pt.y(),pt.x()):raise ValueError(_t('緯度経度を確認してください。'))
+                row.update(latitude=pt.y(),longitude=pt.x())
+            writer.writerow(row)
+    return path
+
+def original(layer):
+    if not isinstance(layer,QgsVectorLayer) or not layer.isValid() or layer.isEditable() or layer.subsetString():
+        raise ValueError(_t('取込レイヤのリンク・編集・フィルタを確認してください。'))
+    p=Path(layer.source().split('|')[0]);root=p.parent;m=w.manifest(root/'manifest.json')
+    if role(layer)!=m['role'] or layer.customProperty('riverxs/run')!=m['run_id'] or w.resolve(root,m,m['view'])!=p:
+        raise ValueError(_t('元データとの対応が切れています。'))
+    if role(layer)=='raw' and layer.crs().authid()!='EPSG:4326':raise ValueError(_t('測点CRSが変更されました。'))
+    return w.resolve(root,m,m['source']),m
+
+def input_layer(root,m):
+    gp=w.resolve(root,m,m['view']);raw=m['role']=='raw'
+    l=QgsVectorLayer(str(gp),m['info']['date']+(' '+method_name(m)+_t(' 生測深点') if raw else _t(' 水位観測'))+' '+m['run_id'][:5],'ogr')
+    if not l.isValid():raise ValueError(_t('GISレイヤを読み込めません。保存先 ')+str(root))
+    tag(l,m,m['role'],0)
+    QgsProject.instance().addMapLayer(l)
+    return l

@@ -1,0 +1,54 @@
+{
+  "synthetic": true,
+  "origin_wgs84_lat_lon": [
+    10.0,
+    -150.0
+  ],
+  "datum": "SYNTHETIC_DATUM",
+  "reference_el_m": 100,
+  "area_options": {
+    "method": "TIN",
+    "h": 0.5,
+    "edge": 3,
+    "radius": 1.5,
+    "power": 2,
+    "k": 8,
+    "isolate": 5,
+    "epsilon": 0,
+    "shift": 0
+  },
+  "outer": [],
+  "holes": [],
+  "expected_line_endpoints_local_EN_m": [
+    [
+      [
+        2,
+        3
+      ],
+      [
+        38,
+        3
+      ]
+    ],
+    [
+      [
+        2,
+        10
+      ],
+      [
+        38,
+        10
+      ]
+    ],
+    [
+      [
+        2,
+        17
+      ],
+      [
+        38,
+        17
+      ]
+    ]
+  ]
+}

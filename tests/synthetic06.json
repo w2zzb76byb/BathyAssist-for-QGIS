@@ -1,0 +1,69 @@
+{
+  "origin": [
+    10.000090409375,
+    -149.999817583699
+  ],
+  "outer": [
+    [
+      -21.065039506903265,
+      11.358442192738538
+    ],
+    [
+      -20.607746083314996,
+      -11.755956068737186
+    ],
+    [
+      22.036120114919644,
+      -11.415202324918033
+    ],
+    [
+      20.892839611785668,
+      11.642402665899523
+    ]
+  ],
+  "holes": [],
+  "settings": {
+    "output_step_m": 0.05,
+    "bin_m": 0.5,
+    "band_half_m": 3.0,
+    "max_gap_m": 3.0,
+    "cluster_radius_m": 0.0,
+    "min_unique": 10,
+    "min_span_m": 5.0,
+    "area_max_edge_m": 10.0,
+    "area_radius_m": 5.0,
+    "water_max_gap_s": 600.0,
+    "bends": 10,
+    "isolated_threshold_m": 0.0,
+    "representative": "median",
+    "area_method": "TIN",
+    "idw_power": 2.0,
+    "idw_neighbors": 8,
+    "track_filter": false,
+    "track_search_m": 9.0,
+    "track_ambiguity_m": 2.0,
+    "track_jump_m": 5.0,
+    "track_gap_s": 15.0,
+    "track_turn_m": 2.0,
+    "track_min_span_m": 5.0,
+    "track_min_unique": 8,
+    "track_min_progress": 0.4,
+    "track_max_angle_deg": 45.0,
+    "track_height_warning_m": 0.2,
+    "track_transit_cross_m": 3.0,
+    "track_transit_ratio": 1.5
+  },
+  "section": {
+    "id": "becd8c",
+    "a": [
+      -9.17507262161224,
+      -5.792785450213131
+    ],
+    "b": [
+      5.773141921421621,
+      4.117441172467813
+    ],
+    "diagnostics": {},
+    "river_station_m": null
+  }
+}

@@ -1,0 +1,23 @@
+import tempfile,sys,os,runpy
+from pathlib import Path
+from unittest.mock import Mock
+from qgis.core import QgsApplication
+from qgis.PyQt.QtWidgets import QMainWindow
+from qgis import utils
+with tempfile.TemporaryDirectory() as d:
+    app=QgsApplication([],False,d);app.initQgis()
+    folder=Path(d)/'python/plugins'
+    runpy.run_path(str(Path(QgsApplication.prefixPath())/'share/qgis/python/pyplugin_installer/unzip.py'))['unzip'](sys.argv[1],str(folder))
+    sys.path.insert(0,str(folder));utils.plugin_paths=[str(folder)]
+    utils.iface=Mock();utils.iface.mainWindow.return_value=QMainWindow()
+    utils.updateAvailablePlugins()
+    name='riverxs_qgis'
+    assert name in utils.available_plugins,utils.available_plugins
+    for i in range(2):
+        assert utils.loadPlugin(name)
+        assert utils.startPlugin(name)
+        assert Path(sys.modules[name].__file__).is_relative_to(folder)
+        print('clean profile, QGIS unzip, plugin manager, cycle',i+1,len(utils.plugins[name].actions),'actions')
+        assert utils.unloadPlugin(name)
+
+    app.exitQgis()
