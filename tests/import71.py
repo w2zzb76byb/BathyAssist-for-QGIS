@@ -3,7 +3,7 @@ from unittest.mock import patch,Mock
 from qgis.PyQt.QtWidgets import QDialog,QFileDialog,QPushButton,QComboBox,QLineEdit,QCheckBox
 from qgis.PyQt.QtCore import QTimer,Qt
 from qgis.PyQt.QtTest import QTest
-from riverxs_qgis import forms
+from bathyassist_qgis import forms
 original=QDialog.exec
 with tempfile.TemporaryDirectory() as root:
     for mode in ('raw','water'):

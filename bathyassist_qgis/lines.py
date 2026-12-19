@@ -61,7 +61,7 @@ def candidate_layer():
         "LineString?crs=EPSG:4326&field=uid:string(64)&"
         "field=source:string(80)&field=details:string(1000000)&"
         "field=confirmed:string(48)",
-        _t("RiverXS 候補（未確認）"),
+        _t("BathyAssist 候補（未確認）"),
         "memory",
     )
     map_layer.renderer().symbol().setColor(QColor("#f78115"))
@@ -69,7 +69,7 @@ def candidate_layer():
     map_layer.renderer().symbol().symbolLayer(0).setPenStyle(
         Qt.PenStyle.DashLine
     )
-    map_layer.setCustomProperty("riverxs/state", "candidate")
+    map_layer.setCustomProperty("bathyassist/state", "candidate")
     return map_layer
 
 
@@ -170,7 +170,7 @@ def display(bundle):
         (track, "track"),
         (map_layer, "original"),
     ]:
-        item.setCustomProperty("riverxs/kind", kind)
+        item.setCustomProperty("bathyassist/kind", kind)
     initial = [
         dict(
             uid=f["uid"],
@@ -181,7 +181,7 @@ def display(bundle):
         for f in map_layer.getFeatures()
     ]
     map_layer.setCustomProperty(
-        "riverxs/initial", json.dumps(initial, ensure_ascii=False)
+        "bathyassist/initial", json.dumps(initial, ensure_ascii=False)
     )
     from . import survey_time as st
 
@@ -203,7 +203,7 @@ def display(bundle):
 def reverse(layer):
     if (
         not layer
-        or layer.customProperty("riverxs/state") != "candidate"
+        or layer.customProperty("bathyassist/state") != "candidate"
         or not layer.isEditable()
         or not layer.selectedFeatureCount()
     ):
@@ -246,7 +246,7 @@ def confirmed(layer):
 
 
 def rename_copy(layer):
-    if not layer or layer.customProperty("riverxs/kind") != "fixed":
+    if not layer or layer.customProperty("bathyassist/kind") != "fixed":
         raise ValueError(_t("確定測線レイヤを選択してください。"))
     confirmed(layer)
     copy = candidate_layer()
@@ -274,7 +274,7 @@ def naming(parent, layer):
     )
     import re
 
-    if not layer or layer.customProperty("riverxs/state") != "candidate":
+    if not layer or layer.customProperty("bathyassist/state") != "candidate":
         raise ValueError(_t("候補レイヤを選択してください。"))
     rows = sorted(
         layer.selectedFeatures(), key=lambda f: (f.id() < 0, abs(f.id()))
@@ -301,7 +301,7 @@ def naming(parent, layer):
     for fixed in QgsProject.instance().mapLayers().values():
         if (
             isinstance(fixed, QgsVectorLayer)
-            and fixed.customProperty("riverxs/kind") == "fixed"
+            and fixed.customProperty("bathyassist/kind") == "fixed"
             and fixed.isValid()
             and "uid" in fixed.fields().names()
         ):
@@ -379,7 +379,7 @@ def naming(parent, layer):
 
 
 def freeze(layer, folder, names=None):
-    if not layer or layer.customProperty("riverxs/state") != "candidate":
+    if not layer or layer.customProperty("bathyassist/state") != "candidate":
         raise ValueError(_t("候補レイヤを選択してください。"))
     dest = folder / ("sections_" + uuid.uuid4().hex[:12] + ".gpkg")
     copy = candidate_layer()
@@ -449,12 +449,12 @@ def freeze(layer, folder, names=None):
     )
     if err[0]:
         raise IOError(str(err))
-    saved = QgsVectorLayer(str(dest), _t("RiverXS 確定測線"), "ogr")
+    saved = QgsVectorLayer(str(dest), _t("BathyAssist 確定測線"), "ogr")
     confirmed(saved)
     saved.setReadOnly(True)
     saved.renderer().symbol().setColor(QColor("#115ea4"))
     saved.renderer().symbol().setWidth(0.9)
-    saved.setCustomProperty("riverxs/kind", "fixed")
+    saved.setCustomProperty("bathyassist/kind", "fixed")
     saved.setName(_t("確定測線 ｜ ") + dest.stem)
     decorate(saved, "#115ea4")
     overlay.add(saved)
@@ -507,7 +507,7 @@ def save_draft(layer, folder):
         "Save current and original endpoints, without marking any line "
         "confirmed."
     )
-    if not layer or layer.customProperty("riverxs/state") != "candidate":
+    if not layer or layer.customProperty("bathyassist/state") != "candidate":
         raise ValueError(_t("未確定候補を選択してください。"))
     records = []
     for f in layer.getFeatures():
@@ -531,7 +531,7 @@ def save_draft(layer, folder):
                 crs="EPSG:4326",
                 confirmed=False,
                 lines=records,
-                initial=layer.customProperty("riverxs/initial", ""),
+                initial=layer.customProperty("bathyassist/initial", ""),
             ),
             fp,
             ensure_ascii=False,
@@ -562,7 +562,7 @@ def load_draft(path=None, initial=None):
         )
         if not result.dataProvider().addFeature(f):
             raise ValueError(_t("候補の追加に失敗"))
-    result.setCustomProperty("riverxs/initial", initial)
+    result.setCustomProperty("bathyassist/initial", initial)
     result.updateExtents()
     overlay.add(result)
     result.startEditing()

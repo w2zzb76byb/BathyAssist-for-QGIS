@@ -1,6 +1,6 @@
 from testflow import *
-from riverxs_qgis import merge,lines,profiles as p,editor
-from riverxs_qgis.engine import core
+from bathyassist_qgis import merge,lines,profiles as p,editor
+from bathyassist_qgis.engine import core
 import numpy as np,os
 def row(i,y=0,x=0,day='A'):
     return dict(id=str(i),date=day,group='S',ab=[[x,y],[x+10,y]])
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert len(m.results[0])==3
         p.figure(m,0)
     print('direct, editor, GPKG and area profiles OK')
-from riverxs_qgis import spatial_ui
+from bathyassist_qgis import spatial_ui
 for step,dec in [(.1,1),(.025,3)]:
     exp=QgsExpression(spatial_ui.label_expression(step,0))
     assert not exp.hasParserError()

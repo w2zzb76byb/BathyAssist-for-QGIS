@@ -2,8 +2,8 @@ from pathlib import Path
 from qgis.core import *
 import tempfile,json,sys
 app=QgsApplication([],False);app.initQgis()
-from riverxs_qgis import workflow as w,layers as l
-from riverxs_qgis.engine import surface as sf
+from bathyassist_qgis import workflow as w,layers as l
+from bathyassist_qgis.engine import surface as sf
 pr=QgsProject.instance()
 opts=dict(opt=sf.Options(h=.5,edge=3,radius=1.5),origin=[10.,-150.],datum='SYNTHETIC_DATUM')
 paths=[Path('demo')/('area_'+k+'.csv') for k in ('before','after')]

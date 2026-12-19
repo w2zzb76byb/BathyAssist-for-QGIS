@@ -1,6 +1,6 @@
 from testflow import *
-from riverxs_qgis import spatial as sp,spatial_ui as ui,boundary_tool as bt,forms
-from riverxs_qgis.engine import policy
+from bathyassist_qgis import spatial as sp,spatial_ui as ui,boundary_tool as bt,forms
+from bathyassist_qgis.engine import policy
 from osgeo import gdal,ogr
 import numpy as np,csv
 from qgis.gui import QgsMapCanvas,QgsMapToolPan
@@ -79,7 +79,7 @@ def run(base):
         ui.paint(layers[0][0],90,100,5,False,50,'bed_0')
         assert w.sha(root/m['cache'])==old
         if mode=='demo':
-            from riverxs_qgis.compare_local import compare
+            from bathyassist_qgis.compare_local import compare
             other,_=w.run(base,'area',paths,**opts)
             check=compare(root/'area',other/'area')
             assert check['max_abs_m']==check['net_m3']==check['support_changes']==0

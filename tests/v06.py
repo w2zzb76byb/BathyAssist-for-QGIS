@@ -1,6 +1,6 @@
 from testflow import *
-from riverxs_qgis import profiles as p,domain,overlay,lines
-from riverxs_qgis.engine import core
+from bathyassist_qgis import profiles as p,domain,overlay,lines
+from bathyassist_qgis.engine import core
 import os,numpy as np,csv,shutil
 from unittest.mock import patch
 spec=json.loads((Path(__file__).parent/'synthetic06.json').read_text())

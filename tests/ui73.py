@@ -1,5 +1,5 @@
 from testflow import *
-from riverxs_qgis import forms,lines,profiles,datum,classFactory
+from bathyassist_qgis import forms,lines,profiles,datum,classFactory
 from qgis.PyQt.QtWidgets import QDialog,QLineEdit,QComboBox,QDialogButtonBox,QTableWidget
 from qgis.PyQt.QtCore import QTimer
 from unittest.mock import Mock,patch

@@ -1,17 +1,17 @@
 from testflow import *
 from unittest.mock import Mock,patch
-import riverxs_qgis
+import bathyassist_qgis
 from qgis.PyQt.QtWidgets import QMainWindow,QDialog,QComboBox,QLineEdit,QMessageBox,QPushButton,QCheckBox
 import time
 def chain(root):
     iface=Mock();iface.mainWindow.return_value=QMainWindow()
-    plugin=riverxs_qgis.classFactory(iface);plugin.initGui()
+    plugin=bathyassist_qgis.classFactory(iface);plugin.initGui()
     plugin.zoom=False;plugin.directory=str(root)
     assert [a.text()[:2] for a in plugin.actions[:7]]==['%02d'%i for i in range(1,8)]
     imported=[l.input_layer(*w.ingest(root,p,'raw','+09:00')) for p in raw]
     imported.append(l.input_layer(*w.ingest(root,water,'water','+09:00')))
     def enter(d):
-        if '0.10-alpha' not in d.windowTitle():return 1
+        if '0.11.0' not in d.windowTitle():return 1
         combos=d.findChildren(QComboBox)
         if not plugin.points:
             for box,layer in zip(combos,imported):

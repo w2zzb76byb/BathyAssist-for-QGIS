@@ -1,6 +1,6 @@
 """Run locale-specific assertions, including the historical Japanese tests."""
 import runpy, sys
-from riverxs_qgis import i18n
+from bathyassist_qgis import i18n
 i18n.LANGUAGE = sys.argv[1]
 assert i18n.LANGUAGE in ('ja','en')
 del sys.argv[:2]

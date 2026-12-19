@@ -35,7 +35,7 @@ def present(plugin, layout, folder):
                 bar = designer.messageBar()
                 if bar is not None:
                     message = bar.createMessage(
-                        "RiverXS", _t("4分割図のPNGとPDFを保存しました")
+                        "BathyAssist", _t("4分割図のPNGとPDFを保存しました")
                     )
                     button = QPushButton(_t("保存先を開く"), message)
                     button.clicked.connect(
@@ -70,7 +70,7 @@ def present(plugin, layout, folder):
             # The PNG, PDF and the project layout have already been created.
             if plugin.alive:
                 plugin.iface.messageBar().pushWarning(
-                    "RiverXS",
+                    "BathyAssist",
                     _t(
                         "保存済みです。レイアウトマネージャーから開いてください。"
                     ),

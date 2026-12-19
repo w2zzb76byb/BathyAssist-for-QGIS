@@ -1,4 +1,4 @@
-"""Run with QGIS Python, from the folder containing demo and riverxs_qgis."""
+"""Run with QGIS Python, from the folder containing demo and bathyassist_qgis."""
 import os,sys,json,csv,tempfile,time,zipfile,platform
 from pathlib import Path
 from unittest.mock import Mock,patch
@@ -10,10 +10,10 @@ from osgeo import ogr,gdal,osr
 import numpy as np,scipy
 app=QgsApplication([],False);app.initQgis()
 print(Qgis.QGIS_VERSION,platform.system(),sys.version.split()[0],QT_VERSION_STR,gdal.VersionInfo(),osr.GetPROJVersionMajor(),osr.GetPROJVersionMinor(),np.__version__,scipy.__version__)
-import riverxs_qgis as plugin
-from riverxs_qgis import lines,analysis as a,presentation
-from riverxs_qgis.engine import core,surface as sf
-from riverxs_qgis.engine.correction16 import interpolate
+import bathyassist_qgis as plugin
+from bathyassist_qgis import lines,analysis as a,presentation
+from bathyassist_qgis.engine import core,surface as sf
+from bathyassist_qgis.engine.correction16 import interpolate
 demo=Path('demo').absolute()
 paths=[demo/('area_'+s+'.csv') for s in ('before','after')]
 opt=sf.Options(**json.loads((demo/'demo_conditions.json').read_text())['area_options'])
@@ -34,7 +34,7 @@ def check():
             assert 'Ryuna Abe' in about.call_args.args[2]
         from qgis.PyQt.QtWidgets import QPushButton,QComboBox
         def accept(dialog):
-            if '0.10-alpha' in dialog.windowTitle():
+            if '0.11.0' in dialog.windowTitle():
                 inputs=dialog.findChildren(QLineEdit)
                 for widget,v in zip(inputs,[*paths,dest]):widget.setText(str(v))
                 next(b for b in dialog.findChildren(QPushButton) if '入力概要' in b.text()).click()
@@ -46,7 +46,7 @@ def check():
             assert not iface.openLayoutDesigner.called and len(project.mapLayers())==8
             p.run('four');app.processEvents();app.processEvents()
             assert iface.openLayoutDesigner.call_count==1
-            with patch('riverxs_qgis.plugin.QFileDialog.getExistingDirectory',return_value=str(dest)):
+            with patch('bathyassist_qgis.plugin.QFileDialog.getExistingDirectory',return_value=str(dest)):
                 before_layers=set(project.mapLayers())
                 p.run('demo');start=time.time()
                 while p.job and time.time()-start<60:app.processEvents();time.sleep(.01)

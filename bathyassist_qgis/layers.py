@@ -39,24 +39,24 @@ def datum_status(m):
 
 def tag(layer, m, role, index):
     for k, v in dict(role=role, run=m["run_id"], index=index).items():
-        layer.setCustomProperty("riverxs/" + k, v)
+        layer.setCustomProperty("bathyassist/" + k, v)
     if role in ("point", "bed", "raw"):
         date = (
             m["info"]["date"]
             if role == "raw"
             else m["surveys"][index]["date"]
         )
-        layer.setCustomProperty("riverxs/date", date)
+        layer.setCustomProperty("bathyassist/date", date)
         if role != "raw":
             layer.setCustomProperty(
-                "riverxs/datum", m.get("datum") or _t("未登録")
+                "bathyassist/datum", m.get("datum") or _t("未登録")
             )
-            layer.setCustomProperty("riverxs/reference", datum_status(m))
+            layer.setCustomProperty("bathyassist/reference", datum_status(m))
     layer.setReadOnly(True)
 
 
 def role(layer):
-    return layer.customProperty("riverxs/role", "") if layer else ""
+    return layer.customProperty("bathyassist/role", "") if layer else ""
 
 
 def checked(layer):
@@ -89,10 +89,10 @@ def binding(layer, preview=False):
             _t("manifest.json が見つかりません。01から再登録してください。")
         )
     m = w.manifest(root / "manifest.json")
-    i = int(layer.customProperty("riverxs/index"))
+    i = int(layer.customProperty("bathyassist/index"))
     if (
         layer.crs().authid() != "EPSG:4326"
-        or layer.customProperty("riverxs/run") != m["run_id"]
+        or layer.customProperty("bathyassist/run") != m["run_id"]
     ):
         raise ValueError(_t("成果IDまたはCRSが異なります。"))
     rel = m["surveys"][i]["points"] if role(layer) == "point" else m["grid"]
@@ -184,7 +184,7 @@ def attach(root, m):
             map_layer.setRenderer(QgsRuleBasedRenderer(base))
             group = project.layerTreeRoot().insertGroup(
                 0,
-                "RiverXS / "
+                "BathyAssist / "
                 + s["date"]
                 + " "
                 + method_name(m)
@@ -197,9 +197,9 @@ def attach(root, m):
             st.remember(
                 group,
                 m["surveys"],
-                group.name()[len("RiverXS / " + s["date"]):],
+                group.name()[len("BathyAssist / " + s["date"]):],
                 i,
-                "RiverXS / ",
+                "BathyAssist / ",
             )
             groups.append(group)
             project.addMapLayer(map_layer, False)
@@ -235,7 +235,7 @@ def attach(root, m):
                 group,
                 m["surveys"],
                 " " + m["run_id"][:5],
-                prefix="RiverXS / ",
+                prefix="BathyAssist / ",
             )
         st.refresh()
         from .overlay import front
@@ -272,10 +272,10 @@ def figures(layer, kind="four", dpi=300):
                 map_layer
                 for map_layer in QgsProject.instance().mapLayers().values()
                 if role(map_layer) in ("bed", "change", "support")
-                and map_layer.customProperty("riverxs/run") == m["run_id"]
+                and map_layer.customProperty("bathyassist/run") == m["run_id"]
             ]
             by_index = {
-                int(map_layer.customProperty("riverxs/index")): map_layer
+                int(map_layer.customProperty("bathyassist/index")): map_layer
                 for map_layer in candidates
             }
             if set(by_index) != {0, 1, 2, 3}:
@@ -285,7 +285,7 @@ def figures(layer, kind="four", dpi=300):
             layers = [by_index[i] for i in range(4)]
             if any(binding(map_layer)[0] != root for map_layer in layers):
                 raise ValueError(_t("異なる解析結果が混在しています。"))
-            if layers[0].customProperty("riverxs/style05"):
+            if layers[0].customProperty("bathyassist/style05"):
                 from . import display_grid as dg
 
                 rasters, display, stacks = dg.apply(
@@ -324,7 +324,7 @@ def figures(layer, kind="four", dpi=300):
 
                         visibility(
                             [map_layer],
-                            map_layer.customProperty("riverxs/grid", False),
+                            map_layer.customProperty("bathyassist/grid", False),
                             False,
                         )
                     _, layout = view.render(
@@ -436,7 +436,7 @@ def original(layer):
     m = w.manifest(root / "manifest.json")
     if (
         role(layer) != m["role"]
-        or layer.customProperty("riverxs/run") != m["run_id"]
+        or layer.customProperty("bathyassist/run") != m["run_id"]
         or w.resolve(root, m, m["view"]) != p
     ):
         raise ValueError(_t("元データとの対応が切れています。"))

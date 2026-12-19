@@ -51,12 +51,12 @@ def paint(layer, lo, hi, n, continuous, opacity, key, reverse=False):
     if key == "support":
         from .support_classes import entries
 
-        items = entries(layer.customProperty("riverxs/single", False))
+        items = entries(layer.customProperty("bathyassist/single", False))
         lo, hi = items[0][0], items[-1][0]
         r.setColorRampType(enum.Exact)
     elif key.startswith("components"):
         r.setColorRampType(enum.Exact)
-        count = int(layer.customProperty("riverxs/count"))
+        count = int(layer.customProperty("bathyassist/count"))
         if count > 2048:
             layer.renderer().setOpacity(opacity / 100)
             return
@@ -154,7 +154,7 @@ def register(result, root, m, opts):
         ):
             raise ValueError(_t("QGISのCRS原点不一致。登録停止"))
         map_layer.setCustomProperty(
-            "riverxs/single", len(m["surveys"]) == 1
+            "bathyassist/single", len(m["surveys"]) == 1
         )
         if k.startswith("components"):
             count = meta.get("components", [{}, {}, {}])[
@@ -166,7 +166,7 @@ def register(result, root, m, opts):
                 from osgeo import gdal
 
                 count = int(gdal.Open(str(f)).ReadAsArray().max())
-            map_layer.setCustomProperty("riverxs/count", count)
+            map_layer.setCustomProperty("bathyassist/count", count)
         limits = meta["range"]
         if k == "delta":
             limits = [-(meta["limit"] or 0.01), meta["limit"] or 0.01]
@@ -175,10 +175,10 @@ def register(result, root, m, opts):
                 (v - meta["reference_m"]) * (1 if k == "height" else -1)
                 for v in limits
             ])
-        map_layer.setCustomProperty("riverxs/run", m["run_id"])
-        map_layer.setCustomProperty("riverxs/raster", k)
+        map_layer.setCustomProperty("bathyassist/run", m["run_id"])
+        map_layer.setCustomProperty("bathyassist/raster", k)
         map_layer.setCustomProperty(
-            "riverxs/range", list(opts["limits"] or limits)
+            "bathyassist/range", list(opts["limits"] or limits)
         )
         paint(
             map_layer,
@@ -542,7 +542,7 @@ def visibility(layers, grid, points, opacity=100):
             if node:
                 node.setItemVisibilityChecked(points)
         elif L.role(map_layer) in ("bed", "support", "change"):
-            map_layer.setCustomProperty("riverxs/grid", grid)
+            map_layer.setCustomProperty("bathyassist/grid", grid)
             for symbol in map_layer.renderer().symbols(QgsRenderContext()):
                 stroke = symbol.symbolLayer(0)
                 stroke.setStrokeStyle(
@@ -603,11 +603,11 @@ def derived_layout(root, m, dest, r, grid, opts=None):
     )
     for layer, key in zip(layers, ["bed", "bed", "change", "support"]):
         layer.setName(_t("派生 ") + dest.name + " " + layer.name())
-        layer.setCustomProperty("riverxs/role", key)
+        layer.setCustomProperty("bathyassist/role", key)
     from . import display_grid as dg
 
     for i, map_layer in enumerate(layers):
-        map_layer.setCustomProperty("riverxs/index", i)
+        map_layer.setCustomProperty("bathyassist/index", i)
     style = dict(dg.DEFAULT, grid=grid)
     if opts:
         for key in ("classes", "continuous", "reverse", "opacity"):
@@ -623,7 +623,7 @@ def derived_layout(root, m, dest, r, grid, opts=None):
         )
     finally:
         for layer in layers:
-            layer.removeCustomProperty("riverxs/role")
+            layer.removeCustomProperty("bathyassist/role")
     return view.render(
         root, styled, existing=rasters, output=dest, stacks=stacks
     )

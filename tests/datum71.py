@@ -1,5 +1,5 @@
 from testflow import *
-from riverxs_qgis import forms
+from bathyassist_qgis import forms
 for i,name in enumerate(('TEST_DATUM','SYNTHETIC_DATUM')):
     layer=QgsVectorLayer('Point?crs=EPSG:4326','2000-01-01','memory')
     l.tag(layer,dict(run_id=str(i),surveys=[dict(date='2000-01-01')],datum=name),'point',0)

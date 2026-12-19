@@ -16,8 +16,8 @@ from qgis.core import (
 )
 from qgis.PyQt.QtWidgets import QMainWindow
 
-from riverxs_qgis import classFactory, workflow
-from riverxs_qgis.engine import (
+from bathyassist_qgis import classFactory, workflow
+from bathyassist_qgis.engine import (
     correction16, correction19, safe_xlsx, surface
 )
 

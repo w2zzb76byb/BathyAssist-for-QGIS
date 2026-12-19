@@ -1,14 +1,14 @@
 """Reproducible local build. --release also checks publication metadata."""
 import sys, configparser, zipfile, hashlib, re, json
 from pathlib import Path
-p=Path('riverxs_qgis')
+p=Path('bathyassist_qgis')
 cfg=configparser.ConfigParser(interpolation=None)
 cfg.read(p/'metadata.txt',encoding='utf8')
 m=cfg['general']
 def check(test,msg):
     if not test:raise ValueError(msg)
-check(m['author']=='Ryuna Abe' and m['name']=='RiverXS for QGIS' and m.getboolean('experimental'),'metadata')
-check(m['version']=='0.10-alpha','review new version and update tests')
+check(m['author']=='Ryuna Abe' and m['name']=='BathyAssist for QGIS' and m.getboolean('experimental'),'metadata')
+check(m['version']=='0.11.0','review new version and update tests')
 for f in [Path('README.md'),p/'README_EN.md',p/'README_JA.md',p/'plugin.py']:
     s=f.read_text(encoding='utf8')
     check('Development assistance: ChatGPT (OpenAI)' in s and 'Ryuna Abe' in s,f)
@@ -26,14 +26,14 @@ files=[]
 for f in sorted(Path('.').rglob('*')):
     if '.git' in f.parts or '__pycache__' in f.parts:continue
     check(not f.is_symlink(),f)
-    if not f.is_file() or f.name=='RiverXS_for_QGIS_v0.10-alpha.zip':continue
+    if not f.is_file() or f.name=='BathyAssist_for_QGIS_v0.11.0.zip':continue
     check(f.suffix in ('.py','.txt','.md','.svg','.csv','.json') or f.name in ('LICENSE','.gitignore','.gitattributes'),f)
     s=f.read_text(encoding='utf-8-sig')
     check('\0' not in s and not re.search(r'(?i)(?:[a-z]:[\\/]Users[\\/]|/h[o]me/[^/]+/|/U[s]ers/[^/]+/|/work[s]pace/|AKIA[A-Z0-9]{16}|gh[pousr]_[a-z0-9]{30,}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|token)\s*=\s*["\x27][^"\x27]{8,})',s),f)
     if p in f.parents:files.append(f)
 approved=json.loads(Path('manifest.json').read_text())
 check(approved=={str(f.as_posix()):hashlib.sha256(f.read_bytes()).hexdigest() for f in files},'unreviewed plugin files')
-out=Path('RiverXS_for_QGIS_v0.10-alpha.zip')
+out=Path('BathyAssist_for_QGIS_v0.11.0.zip')
 with zipfile.ZipFile(out,'w') as z:
     for f in files:
         i=zipfile.ZipInfo(f.as_posix(),(2026,12,19,0,0,0));i.create_system=3;i.external_attr=0o100644<<16

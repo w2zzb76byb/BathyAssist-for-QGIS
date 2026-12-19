@@ -42,7 +42,7 @@ def ordered(a, b):
 def enabled(kind):
     from qgis.core import QgsSettings
 
-    return QgsSettings().value("RiverXS/times/" + kind, False, type=bool)
+    return QgsSettings().value("BathyAssist/times/" + kind, False, type=bool)
 
 
 def labels(rows, kind="figure", force=False):
@@ -77,9 +77,9 @@ def remember(node, rows, suffix, index=-1, prefix=""):
     fields = ("date", "local", "missing_time")
     data = [{k: row[k] for k in fields if k in row} for row in rows]
     node.setCustomProperty(
-        "riverxs/timeLabel", json.dumps([data, suffix, index, prefix])
+        "bathyassist/timeLabel", json.dumps([data, suffix, index, prefix])
     )
-    node.setCustomProperty("riverxs/autoName", node.name())
+    node.setCustomProperty("bathyassist/autoName", node.name())
 
 
 def refresh():
@@ -91,7 +91,7 @@ def refresh():
     records = []
     sessions = {}
     for node in list(layers.values()) + list(groups):
-        raw = node.customProperty("riverxs/timeLabel", "")
+        raw = node.customProperty("bathyassist/timeLabel", "")
         if not raw:
             continue
         try:
@@ -121,7 +121,7 @@ def refresh():
         except (TypeError, ValueError):
             continue
     for node, rows, suffix, index, prefix in records:
-        if node.name() != node.customProperty("riverxs/autoName", ""):
+        if node.name() != node.customProperty("bathyassist/autoName", ""):
             continue
         names = labels(
             rows, "layer", any(len(sessions[r["date"]]) > 1 for r in rows)
@@ -133,16 +133,16 @@ def refresh():
         )
         if title != node.name():
             node.setName(title)
-            node.setCustomProperty("riverxs/autoName", title)
+            node.setCustomProperty("bathyassist/autoName", title)
     for layer in layers.values():
-        source = layers.get(str(layer.customProperty("riverxs/view05", "")))
+        source = layers.get(str(layer.customProperty("bathyassist/view05", "")))
         if source and layer.name() == layer.customProperty(
-            "riverxs/autoName", ""
+            "bathyassist/autoName", ""
         ):
             name = _t("表示 ｜ ") + source.name()
             if layer.name() != name:
                 layer.setName(name)
-                layer.setCustomProperty("riverxs/autoName", name)
+                layer.setCustomProperty("bathyassist/autoName", name)
 
 
 def settings(parent):
@@ -174,7 +174,7 @@ def settings(parent):
     if dialog.exec():
         for key, control in fields.items():
             QgsSettings().setValue(
-                "RiverXS/times/" + key, control.isChecked()
+                "BathyAssist/times/" + key, control.isChecked()
             )
         register_previous()
         refresh()
@@ -189,7 +189,7 @@ def register_previous():
     tree = project.layerTreeRoot()
     for node in project.mapLayers().values():
         role = adapter.role(node)
-        if node.customProperty("riverxs/timeLabel", ""):
+        if node.customProperty("bathyassist/timeLabel", ""):
             continue
         try:
             if role in ("raw", "water"):
@@ -228,7 +228,7 @@ def register_previous():
             if group is None or group == tree:
                 continue
             if role == "point":
-                prefix = "RiverXS / " + start
+                prefix = "BathyAssist / " + start
                 old = group.name()
                 if old.startswith(prefix + " ") and old.endswith(" " + key):
                     remember(
@@ -236,10 +236,10 @@ def register_previous():
                         rows,
                         old.removeprefix(prefix),
                         index,
-                        "RiverXS / ",
+                        "BathyAssist / ",
                     )
             elif group.name() == root.name:
-                remember(group, rows, " " + key, prefix="RiverXS / ")
+                remember(group, rows, " " + key, prefix="BathyAssist / ")
         except (
             OSError,
             ValueError,

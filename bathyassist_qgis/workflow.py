@@ -18,7 +18,7 @@ from .engine import policy
 from . import analysis as a
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.10-alpha"
+VERSION = "0.11.0"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -298,7 +298,7 @@ def validate(root, derived=False):
     ):
         raise ValueError(_t("保存先・空き容量を確認してください。"))
     if not derived and any(
-        (x / "manifest.json").is_file() and x.name.startswith("RiverXS_")
+        (x / "manifest.json").is_file() and x.name.startswith(("BathyAssist_", "RiverXS_"))
         for x in (root, *root.parents)
     ):
         raise ValueError(
@@ -548,7 +548,7 @@ def run(
             water and m["water"]["sha256"] != sha(water)
         ):
             raise ValueError(_t("入力変更を検出"))
-        dest = root / f"RiverXS_{tag}_{runid}"
+        dest = root / f"BathyAssist_{tag}_{runid}"
         if raw:
 
             def relocate(value):
@@ -660,7 +660,7 @@ def ingest(
         (stage / "manifest.sha256").write_text(
             sha(stage / "manifest.json"), encoding="ascii"
         )
-        dest = root / ("RiverXS_" + tag + "_" + stamp_id)
+        dest = root / ("BathyAssist_" + tag + "_" + stamp_id)
         if dest.exists() or dest.is_symlink():
             raise ValueError(_t("保存先重複"))
         if cancel():

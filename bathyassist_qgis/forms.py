@@ -37,7 +37,7 @@ def combo(kind, preferred=None):
 
     def sort_key(layer):
         date = str(
-            layer.customProperty("riverxs/date", "") or layer.name()[:10]
+            layer.customProperty("bathyassist/date", "") or layer.name()[:10]
         )
         return (date, L.role(layer), layer.name(), layer.id())
 
@@ -71,12 +71,12 @@ def combo(kind, preferred=None):
         if ok:
             label = map_layer.name()
             if role in ("point", "bed"):
-                date = map_layer.customProperty("riverxs/date", "")
+                date = map_layer.customProperty("bathyassist/date", "")
                 if date and not label.startswith(date):
                     label = date + " " + label
-                status = map_layer.customProperty("riverxs/reference", "")
+                status = map_layer.customProperty("bathyassist/reference", "")
                 kind_label = _t("保存面") if role == "bed" else _t("測点")
-                datum = map_layer.customProperty("riverxs/datum", "") or _t(
+                datum = map_layer.customProperty("bathyassist/datum", "") or _t(
                     "基準名は詳細で確認"
                 )
                 if status not in (
@@ -93,7 +93,7 @@ def combo(kind, preferred=None):
                 label = label.replace(_t(" 基準要確認"), "").replace(
                     " " + status, ""
                 )
-                run = map_layer.customProperty("riverxs/run", "")[:5]
+                run = map_layer.customProperty("bathyassist/run", "")[:5]
                 if LANGUAGE == "ja":
                     label = (
                         f"{kind_label} 【{datum}】 {status} {label} ｜"
@@ -458,7 +458,7 @@ def simple(plugin, mode):
                 plugin.show((root, m))
         return
     d = QDialog(win)
-    d.setWindowTitle(_t("RiverXS ｜ 保存済みレイヤ"))
+    d.setWindowTitle(_t("BathyAssist ｜ 保存済みレイヤ"))
     d.resize(620, 180)
     form = QFormLayout(d)
     kind = {
@@ -687,7 +687,7 @@ def show(plugin, result, style=None):
             else:
                 plugin.iface.zoomToActiveLayer()
     d = QDialog(win)
-    d.setWindowTitle(_t("RiverXS ｜ 数値保存完了"))
+    d.setWindowTitle(_t("BathyAssist ｜ 数値保存完了"))
     d.resize(665, 460)
     v = QVBoxLayout(d)
     b = table(
@@ -781,7 +781,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("RiverXS for QGIS   0.10-alpha")
+    d.setWindowTitle("BathyAssist for QGIS   0.11.0")
     d.resize(715, 590)
     v = QVBoxLayout(d)
     scroll = QScrollArea()

@@ -1,4 +1,4 @@
-"""Order only RiverXS overlays. Preserve unrelated sibling order and
+"""Order only BathyAssist overlays. Preserve unrelated sibling order and
 visibility."""
 
 from qgis.core import QgsProject
@@ -8,10 +8,10 @@ import json
 def priority(map_layer):
     if not map_layer:
         return 9
-    kind = map_layer.customProperty("riverxs/kind", "")
+    kind = map_layer.customProperty("bathyassist/kind", "")
     if kind == "fixed":
         return 0
-    if map_layer.customProperty("riverxs/state") == "candidate":
+    if map_layer.customProperty("bathyassist/state") == "candidate":
         return 1
     return {"outer": 2, "candidate_points": 3, "track": 4}.get(kind, 9)
 
@@ -74,8 +74,8 @@ def retire(pairs, candidates):
             continue
         map_layer.removeSelection()
         if n.itemVisibilityChecked():
-            if not n.customProperty("riverxs/previous05", ""):
-                n.setCustomProperty("riverxs/previous05", "on")
+            if not n.customProperty("bathyassist/previous05", ""):
+                n.setCustomProperty("bathyassist/previous05", "on")
             n.setItemVisibilityChecked(False)
 
 
@@ -99,16 +99,16 @@ def style_boundary(layer, exclusion=False):
     symbol.changeSymbolLayer(0, line)
     layer.setRenderer(QgsSingleSymbolRenderer(symbol))
     layer.setOpacity(1.0)
-    layer.setCustomProperty("riverxs/boundary_outline", 1)
+    layer.setCustomProperty("bathyassist/boundary_outline", 1)
     layer.triggerRepaint()
 
 
 def upgrade_boundary(layer, exclusion=False):
-    # Only migrate the original RiverXS default (38% opacity) on use.
+    # Only migrate the original BathyAssist default (38% opacity) on use.
     if (
         layer is not None
-        and layer.customProperty("riverxs/kind", "") == "outer"
-        and not layer.customProperty("riverxs/boundary_outline", 0)
+        and layer.customProperty("bathyassist/kind", "") == "outer"
+        and not layer.customProperty("bathyassist/boundary_outline", 0)
         and abs(layer.opacity() - 0.38) < 1e-6
         and layer.renderer()
         and layer.renderer().type() == "singleSymbol"

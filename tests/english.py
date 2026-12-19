@@ -14,7 +14,7 @@ profile=tempfile.TemporaryDirectory()
 app=QgsApplication([],False,profile.name)
 app.initQgis()
 app.setTranslation('fr')
-from riverxs_qgis import i18n, classFactory
+from bathyassist_qgis import i18n, classFactory
 
 assert all(i18n.language(c)=='ja' for c in ('ja_JP','ja','ja-JP','JA_jp.UTF-8'))
 assert all(i18n.language(c)=='en' for c in ('en_US','de','fr_CA','und','zh_CN','C',''))
@@ -31,10 +31,10 @@ with patch('qgis.core.QgsSettings') as settings:
     app.setTranslation('en_US')
     assert i18n.language(i18n.qgis_locale())=='en'
 
-from riverxs_qgis import (forms, layers as l, workflow as w, display_grid as dg, overlay,
+from bathyassist_qgis import (forms, layers as l, workflow as w, display_grid as dg, overlay,
     profiles as p, datum, editor, spatial_ui, boundary_audit)
-from riverxs_qgis.engine import core, surface as sf
-from riverxs_qgis.catalog import EN
+from bathyassist_qgis.engine import core, surface as sf
+from bathyassist_qgis.catalog import EN
 from matplotlib.text import Text
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 pr=QgsProject.instance()
@@ -107,7 +107,7 @@ layer.selectAll()
 overlay.upgrade_boundary(layer)
 assert layer.renderer().symbol().symbolLayer(0).layerType()=='SimpleFill'
 assert render(layer).pixelColor(128,128).name()!='#094137'
-layer.setCustomProperty('riverxs/kind','outer')
+layer.setCustomProperty('bathyassist/kind','outer')
 before=next(layer.getFeatures()).geometry().asWkt()
 overlay.upgrade_boundary(layer)
 assert layer.selectedFeatureCount()==1

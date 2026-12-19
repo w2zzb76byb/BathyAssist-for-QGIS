@@ -1,5 +1,10 @@
 # FAQ / よくある質問・既知の問題
 
+> **0.11.0 · Experimental** — Separate plugin ID. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+>
+> **独立した実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+
+
 - **No layout? 図が出ない** — Run Synthetic demo, check the results and open 06. 解析後に変動レイヤを06で選択。保存先は書込可能な新しいフォルダにする。
 - **No volume? 比較できない** — Check common support and vertical reference. Do not fill unsupported cells. 高さ基準・共通支持を確認。不一致の単日面は元の補正済み点2枚を04で指定。欠測をゼロにしない。
 - **Missing lines? 測線数が違う** — Dense transfers may merge three candidates into one. 密な移動軌跡で候補が融合する。位置と方向を編集してから確定。
@@ -9,9 +14,9 @@
 - **RX02** Check permissions, locks and space. 書込権限、使用中のファイル、空き容量を確認。
 - **RX03** Check inputs, CRS, masks and datum. 入力形式・基準・範囲・編集状態を確認。
 - **RX99** Retry the artificial demo in a fresh profile. 出力を使う前に新規プロファイルで人工例を再確認。
-- **Reporting** Share only the RiverXS RX line after review. Never attach raw files, project files, screenshots, full logs, paths or coordinates. 公開Issueには人工例の再現手順と確認したRX行だけを記載。診断JSON、端末内詳細、地図や実測結果の添付禁止。
+- **Reporting** Share only the BathyAssist RX line after review. Never attach raw files, project files, screenshots, full logs, paths or coordinates. 公開Issueには人工例の再現手順と確認したRX行だけを記載。診断JSON、端末内詳細、地図や実測結果の添付禁止。
 
-## 0.10-alpha
+## 0.11.0
 
 - **XLSX import stopped / 水位表で停止した場合**　Check the first worksheet and the [XML limits](README_EN.md#reading-water-workbooks). Work with a trusted copy. [上限と対応形式](README_JA.md#水位excelの読み込み)を確認し、信頼できる元データから必要な行だけを新しいブックに保存してください。補正の前後をカバーする観測行を残してください。
 

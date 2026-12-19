@@ -86,9 +86,9 @@ class Plugin:
             (_t("人工デモ"), "demo"),
             (_t("人工デモの差を診断"), "diagnose"),
             (_t("処理を中断"), "cancel"),
-            (_t("RiverXS について"), "about"),
+            (_t("BathyAssist について"), "about"),
         ]
-        self.menu = QMenu("RiverXS", self.iface.mainWindow())
+        self.menu = QMenu("BathyAssist", self.iface.mainWindow())
         for label, children in items:
             if isinstance(children, list):
                 group = self.menu.addMenu(label)
@@ -102,11 +102,11 @@ class Plugin:
                 action.triggered.connect(
                     lambda checked=False, m=children: self.guard(m)
                 )
-            self.iface.addPluginToMenu("RiverXS", action)
+            self.iface.addPluginToMenu("BathyAssist", action)
             self.actions.append(action)
         self.button = QAction(
             QIcon(str(Path(__file__).with_name("icon.svg"))),
-            "RiverXS",
+            "BathyAssist",
             self.iface.mainWindow(),
         )
         from qgis.PyQt.QtGui import QCursor
@@ -119,11 +119,11 @@ class Plugin:
 
     @property
     def directory(self):
-        return QgsProject.instance().readEntry("RiverXS", "/workRoot", "")[0]
+        return QgsProject.instance().readEntry("BathyAssist", "/workRoot", "")[0]
 
     @directory.setter
     def directory(self, value):
-        QgsProject.instance().writeEntry("RiverXS", "/workRoot", str(value))
+        QgsProject.instance().writeEntry("BathyAssist", "/workRoot", str(value))
 
     def clear_notice(self):
         item = getattr(self, "notice", None)
@@ -156,7 +156,7 @@ class Plugin:
         self.iface.removeToolBarIcon(self.button)
         self.button.deleteLater()
         for action in self.actions:
-            self.iface.removePluginMenu("RiverXS", action)
+            self.iface.removePluginMenu("BathyAssist", action)
         self.actions.clear()
         self.menu.deleteLater()
 
@@ -208,13 +208,13 @@ class Plugin:
 
             QMessageBox.about(
                 self.iface.mainWindow(),
-                "RiverXS for QGIS",
+                "BathyAssist for QGIS",
                 _t(
-                    "RiverXS for QGIS  0.10-alpha\nAuthor: Ryuna Abe\n"
+                    "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\n"
                     "Development assistance: ChatGPT (OpenAI)\n"
                     "Experimental |"
                     " 研究用・個別対応の保証なし\nQGIS {0}  ｜  Qt {1}  ｜ "
-                    " PyQt {2}\nRiverXS 0.2.9-beta  /  測深補正"
+                    " PyQt {2}\nCore 0.2.9-beta  /  測深補正"
                     " 3.1.16・3.1.19\n研究用試作版。"
                     "基準・支持範囲と除外点を確認してください。"
                 ).format(Qgis.QGIS_VERSION, QT_VERSION_STR, PYQT_VERSION_STR),
@@ -317,11 +317,11 @@ class Plugin:
             else:
                 new = QgsVectorLayer(
                     "Polygon?crs=EPSG:4326",
-                    _t("RiverXS 外周（描画後に1件選択）"),
+                    _t("BathyAssist 外周（描画後に1件選択）"),
                     "memory",
                 )
             if mode == "polygon":
-                new.setCustomProperty("riverxs/kind", "outer")
+                new.setCustomProperty("bathyassist/kind", "outer")
                 overlay.style_boundary(new)
             overlay.add(new)
             self.iface.setActiveLayer(new)
@@ -399,11 +399,11 @@ class Plugin:
             if (
                 layer
                 and layer.id() not in self.originals
-                and layer.customProperty("riverxs/initial", "")
+                and layer.customProperty("bathyassist/initial", "")
             ):
                 return self.iface.setActiveLayer(
                     lines.load_draft(
-                        initial=layer.customProperty("riverxs/initial")
+                        initial=layer.customProperty("bathyassist/initial")
                     )
                 )
             if not layer or layer.id() not in self.originals:
@@ -428,7 +428,7 @@ class Plugin:
                 warn(self.iface.mainWindow(), exc)
 
         job = self.job = QgsTask.fromFunction(
-            "RiverXS", work, on_finished=finish
+            "BathyAssist", work, on_finished=finish
         )
         QgsApplication.taskManager().addTask(self.job)
 
