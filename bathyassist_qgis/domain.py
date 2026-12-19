@@ -72,7 +72,7 @@ def adopt(root, review):
         )
     parent = w.validate(root.parent)
     rid = uuid.uuid4().hex[:10]
-    dest = parent / f"RiverXS_{m['tag']}_{rid}"
+    dest = parent / f"BathyAssist_{m['tag']}_{rid}"
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         stage = w.Path(tmp) / "result"
         stage.mkdir()

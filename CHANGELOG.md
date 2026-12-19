@@ -1,4 +1,9 @@
-# RiverXS for QGIS
+# BathyAssist for QGIS
+
+## 0.11.0 · Experimental
+
+- New name and separate package identifier. Settings, project properties and output names use the BathyAssist namespace. No automatic migration. Numerical methods unchanged.
+- 表示名・パッケージ・設定・プロジェクト属性・出力名を変更。旧設定の自動移行なし。計算方法は従来通り。
 
 ## 0.10-alpha · 2026-12-19
 

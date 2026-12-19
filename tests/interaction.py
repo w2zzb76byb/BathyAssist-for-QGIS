@@ -2,7 +2,7 @@ from testflow import *
 from qgis.PyQt.QtCore import QTimer,Qt
 from qgis.PyQt.QtWidgets import QApplication,QMainWindow,QPushButton,QLineEdit,QDialog
 from qgis.gui import QgsMapCanvas,QgsMapToolPan
-from riverxs_qgis import classFactory,forms
+from bathyassist_qgis import classFactory,forms
 from unittest.mock import Mock
 import gc
 canvas=QgsMapCanvas();canvas.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:4326'))

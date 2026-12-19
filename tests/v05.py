@@ -4,8 +4,8 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtCore import QSize
 from qgis.PyQt.QtWidgets import QMessageBox,QMainWindow
 from unittest.mock import Mock,patch
-from riverxs_qgis import display_grid as dg,spatial,spatial_ui as ui,merge,editor,lines,datum,profiles
-from riverxs_qgis.engine import core
+from bathyassist_qgis import display_grid as dg,spatial,spatial_ui as ui,merge,editor,lines,datum,profiles
+from bathyassist_qgis.engine import core
 from osgeo import gdal
 def draw(ls,width,dpi,bg):
     settings=QgsMapSettings();r=ls[-1]

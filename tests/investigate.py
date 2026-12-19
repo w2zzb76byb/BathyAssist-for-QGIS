@@ -1,7 +1,7 @@
 """Synthetic only. Change triangulation sensitivity without changing production code."""
 import numpy as np
 from pathlib import Path
-from riverxs_qgis.engine import core,surface as sf
+from bathyassist_qgis.engine import core,surface as sf
 data=[sf.read_area(core.load_survey(Path('demo')/('area_'+k+'.csv'),'area'),[10.,-150.]) for k in ('before','after')]
 opt=sf.Options(h=.5,edge=3,radius=1.5)
 def calc(items):

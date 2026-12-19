@@ -1,7 +1,7 @@
 """Run from repository root with QGIS Python against a locally built ZIP."""
 from pathlib import Path
 import json, shutil, os, subprocess, sys, tempfile, zipfile, hashlib
-archive=Path('RiverXS_for_QGIS_v0.10-alpha.zip').resolve()
+archive=Path('BathyAssist_for_QGIS_v0.11.0.zip').resolve()
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['PYTHONNOUSERSITE']='1'
 with tempfile.TemporaryDirectory() as tmp:
@@ -9,10 +9,10 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree('tests',d,dirs_exist_ok=True)
     with zipfile.ZipFile(archive) as z:
         for n in z.namelist():
-            if not n.startswith('riverxs_qgis/') or '..' in n or Path(n).read_bytes()!=z.read(n):
+            if not n.startswith('bathyassist_qgis/') or '..' in n or Path(n).read_bytes()!=z.read(n):
                 raise ValueError(n)
         z.extractall(d)
-    shutil.copytree(d/'riverxs_qgis/demo',d/'demo')
+    shutil.copytree(d/'bathyassist_qgis/demo',d/'demo')
     (d/'example_qgis4/area').mkdir(parents=True)
     (d/'grid.csv').rename(d/'example_qgis4/area/grid.csv')
     for f in list(d.glob('samples/*.json'))+list(d.glob('cases/*/*.json')):

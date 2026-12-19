@@ -100,21 +100,21 @@ class Capture(QgsMapTool):
         self.press = None
         self.pan = None
         self.panel = QDialog(c.window(), Qt.WindowType.Tool)
-        self.panel.setWindowTitle("RiverXS ｜ " + name)
+        self.panel.setWindowTitle("BathyAssist ｜ " + name)
         form = QVBoxLayout(self.panel)
         self.style = QComboBox()
         self.style.addItems([
-            _t("RiverXS：右で追加・選択、左ドラッグで移動"),
+            _t("BathyAssist：右で追加・選択、左ドラッグで移動"),
             _t("標準：左で追加・選択、右で確定、中ドラッグで移動"),
         ])
         form.addWidget(self.style)
         from qgis.PyQt.QtCore import QSettings
 
         self.style.setCurrentIndex(
-            int(QSettings().value("riverxs/mapStyle", 0))
+            int(QSettings().value("bathyassist/mapStyle", 0))
         )
         self.style.currentIndexChanged.connect(
-            lambda i: QSettings().setValue("riverxs/mapStyle", i)
+            lambda i: QSettings().setValue("bathyassist/mapStyle", i)
         )
         self.mode = QComboBox()
         self.mode.addItems(
@@ -409,7 +409,7 @@ class Capture(QgsMapTool):
         if not map_layer.isValid():
             p.unlink()
             raise IOError()
-        map_layer.setCustomProperty("riverxs/kind", "outer")
+        map_layer.setCustomProperty("bathyassist/kind", "outer")
         overlay.style_boundary(map_layer, self.name == _t("除外"))
         overlay.add(map_layer)
         map_layer.selectAll()

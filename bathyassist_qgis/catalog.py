@@ -114,8 +114,8 @@ EN = {
     "頂点編集（別名）": "Edit vertices as copy",
     "解除": "Clear",
     "地図CRSが不明です。": "Unknown map CRS.",
-    "RiverXS：右で追加・選択、左ドラッグで移動": (
-        "RiverXS • Right-click to add/select, left-drag to pan"
+    "BathyAssist：右で追加・選択、左ドラッグで移動": (
+        "BathyAssist • Right-click to add/select, left-drag to pan"
     ),
     "標準：左で追加・選択、右で確定、中ドラッグで移動": (
         "Standard • Left-click to add/select, right-click to finish,"
@@ -422,7 +422,7 @@ EN = {
     "手動・統合候補（未確定）": "Manual / merged candidates (unconfirmed)",
     "編集できません。": "Cannot edit.",
     "端点を確認してください。": "Check endpoints.",
-    "RiverXS 測線": "RiverXS transects",
+    "BathyAssist 測線": "BathyAssist transects",
     "編集に失敗しました。": "Edit failed.",
     "測線測量だけを複数選択 ｜ 面測量は対象外": (
         "Select transect surveys only • Exclude area surveys"
@@ -586,7 +586,7 @@ EN = {
         "{0}   {1} records   Elevation present {2}   Interval (s) {3}"
     ),
     "過去の成果を再登録": "Reopen saved results",
-    "RiverXS ｜ 保存済みレイヤ": "RiverXS • Saved layers",
+    "BathyAssist ｜ 保存済みレイヤ": "BathyAssist • Saved layers",
     "対象レイヤ": "Input layer",
     "または測線CSV（JST）": "Or transect CSV (JST)",
     "直接CSVの (0°,0°) を有効とする": "Allow (0°,0°) in direct CSV",
@@ -624,7 +624,7 @@ EN = {
     "数値は保存済み。06で表示を再設定できます。{0}": (
         "Results saved. Reset the display in 06. {0}"
     ),
-    "RiverXS ｜ 数値保存完了": "RiverXS • Results saved",
+    "BathyAssist ｜ 数値保存完了": "BathyAssist • Results saved",
     "登録 {0} レイヤ\u3000{1}\n\n": "Registered {0} layers   {1}\n\n",
     "04 河床変動解析へ": "04 Analyse bed change",
     "03 単日河床へ": "03 Single-date bed",
@@ -907,7 +907,7 @@ EN = {
     ),
     "ポリゴンが不正です。": "Invalid polygon.",
     "単一の外周を選択してください。": "Select a single boundary.",
-    "RiverXS 候補（未確認）": "RiverXS candidates (unconfirmed)",
+    "BathyAssist 候補（未確認）": "BathyAssist candidates (unconfirmed)",
     "記録順の軌跡（移動を含む）": "Recorded track (includes transit)",
     "測線の登録失敗。属性長と座標を確認してください。": (
         "Cannot register line. Check attribute lengths and coordinates."
@@ -961,7 +961,7 @@ EN = {
     ),
     "確定線を登録できません。": "Cannot register confirmed line.",
     "測線がありません。": "No transects.",
-    "RiverXS 確定測線": "RiverXS confirmed transects",
+    "BathyAssist 確定測線": "BathyAssist confirmed transects",
     "確定測線 ｜ ": "Confirmed transects • ",
     "直線レイヤを選択してください。": "Select a straight line layer.",
     "単一の直線が必要です。": "A single straight line is required.",
@@ -1058,18 +1058,18 @@ EN = {
     "人工デモ": "Synthetic demo",
     "人工デモの差を診断": "Diagnose demo differences",
     "処理を中断": "Cancel processing",
-    "RiverXS について": "About RiverXS",
+    "BathyAssist について": "About BathyAssist",
     "描画または処理を終えてから開始してください。": (
         "Finish drawing or processing first."
     ),
-    "RiverXS for QGIS  0.10-alpha\nAuthor: Ryuna Abe\nDevelopment "
+    "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\nDevelopment "
     "assistance: ChatGPT (OpenAI)\nExperimental | 研究用・個別対応の保証なし\nQGIS {0}  ｜"
-    "  Qt {1}  ｜  PyQt {2}\nRiverXS 0.2.9-beta  /  測深補正 3.1.16・3.1.19\n"
+    "  Qt {1}  ｜  PyQt {2}\nCore 0.2.9-beta  /  測深補正 3.1.16・3.1.19\n"
     "研究用試作版。基準・支持範囲と除外点を確認してください。": (
-        "RiverXS for QGIS  0.10-alpha\nAuthor: Ryuna Abe\nDevelopment"
+        "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\nDevelopment"
         " assistance: ChatGPT (OpenAI)\nExperimental • Research use."
         " Individual support is not guaranteed.\nQGIS {0}  •  Qt {1}  • "
-        " PyQt {2}\nRiverXS 0.2.9-beta  /  Depth correction 3.1.16 and"
+        " PyQt {2}\nCore 0.2.9-beta  /  Depth correction 3.1.16 and"
         " 3.1.19\nResearch prototype. Verify datum, support and excluded"
         " points."
     ),
@@ -1088,8 +1088,8 @@ EN = {
     "人工デモの保存先（実際の調査結果ではありません）": (
         "Synthetic demo output (simulated data)"
     ),
-    "RiverXS 外周（描画後に1件選択）": (
-        "RiverXS boundary (select one after drawing)"
+    "BathyAssist 外周（描画後に1件選択）": (
+        "BathyAssist boundary (select one after drawing)"
     ),
     "改名した確定線の保存先（元の測線は保持）": (
         "Save renamed transects (keep originals)"

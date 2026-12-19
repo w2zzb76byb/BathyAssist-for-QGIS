@@ -39,7 +39,7 @@ def candidates():
     return [
         map_layer
         for map_layer in QgsProject.instance().mapLayers().values()
-        if map_layer.customProperty("riverxs/state") == "candidate"
+        if map_layer.customProperty("bathyassist/state") == "candidate"
     ]
 
 
@@ -322,7 +322,7 @@ class Editor(QDialog):
         return rows[0]
 
     def write(self, ab, info, pair=None):
-        if pair and pair[0].customProperty("riverxs/kind") == "original":
+        if pair and pair[0].customProperty("bathyassist/kind") == "original":
             info = dict(
                 info,
                 parent_candidate=info.get("candidate_uuid"),
@@ -374,7 +374,7 @@ class Editor(QDialog):
         f.setGeometry(
             QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for y, x in ab])
         )
-        map_layer.beginEditCommand(_t("RiverXS 測線"))
+        map_layer.beginEditCommand(_t("BathyAssist 測線"))
         try:
             if not (
                 map_layer.updateFeature(f)
@@ -755,7 +755,7 @@ class Pick(QgsMapTool):
             map_layer.id(): map_layer.selectedFeatureIds()
             for map_layer in candidates()
         }
-        self.standard = bool(int(QSettings().value("riverxs/mapStyle", 0)))
+        self.standard = bool(int(QSettings().value("bathyassist/mapStyle", 0)))
         self.down = None
         self.pan = False
 

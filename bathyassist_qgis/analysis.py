@@ -315,7 +315,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.10-alpha",
+        plugin_version="0.11.0",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",
@@ -390,7 +390,7 @@ def execute(
         or shutil.disk_usage(root).free < 128 * 1024**2
     ):
         raise ValueError(_t("保存先・空き容量を確認してください。"))
-    dest = root / ("RiverXS_" + uuid.uuid4().hex[:12])
+    dest = root / ("BathyAssist_" + uuid.uuid4().hex[:12])
     with tempfile.TemporaryDirectory(dir=root) as temp:
         stage = Path(temp) / "result"
         stage.mkdir()

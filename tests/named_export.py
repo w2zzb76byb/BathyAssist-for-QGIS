@@ -1,6 +1,6 @@
 from testflow import *
-from riverxs_qgis import profiles as p
-from riverxs_qgis.engine import core
+from bathyassist_qgis import profiles as p
+from bathyassist_qgis.engine import core
 spec=json.loads(Path('synthetic06.json').read_text())
 section=core.Section(**dict(spec['section'],id='橋梁直下'))
 args=(paths,['2000-01-01','2000-01-02'],opts['datum'],spec['origin'],[section],core.Settings(**spec['settings']),'area',spec['outer'],spec['holes'])

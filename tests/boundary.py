@@ -1,6 +1,6 @@
 import numpy as np
 from testflow import *
-from riverxs_qgis import lines,workflow
+from bathyassist_qgis import lines,workflow
 import csv,sys
 def check(tmp):
     for key in ['04','06']:

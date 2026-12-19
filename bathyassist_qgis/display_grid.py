@@ -51,7 +51,7 @@ DEFAULT = dict(
 def settings(map_layer):
     return dict(
         DEFAULT,
-        **json.loads(map_layer.customProperty("riverxs/style05", "{}")),
+        **json.loads(map_layer.customProperty("bathyassist/style05", "{}")),
     )
 
 
@@ -189,7 +189,7 @@ def apply(root, m, layers, s, dest=None, activate=False):
         if L.role(map_layer) in ("bed", "change", "support")
     ]
     vectors.sort(
-        key=lambda map_layer: int(map_layer.customProperty("riverxs/index"))
+        key=lambda map_layer: int(map_layer.customProperty("bathyassist/index"))
     )
     if len(vectors) not in (1, 4):
         raise ValueError(_t("格子セットを01から再登録してください。"))
@@ -203,7 +203,7 @@ def apply(root, m, layers, s, dest=None, activate=False):
                 if isinstance(map_layer, QgsRasterLayer)
                 and (
                     derived
-                    or map_layer.customProperty("riverxs/view05") == v.id()
+                    or map_layer.customProperty("bathyassist/view05") == v.id()
                 )
                 and Path(map_layer.source()) == path
                 and map_layer.isValid()
@@ -212,7 +212,7 @@ def apply(root, m, layers, s, dest=None, activate=False):
         )
         if r is None:
             r = QgsRasterLayer(str(path), _t("表示 ｜ ") + v.name())
-            r.setCustomProperty("riverxs/autoName", r.name())
+            r.setCustomProperty("bathyassist/autoName", r.name())
         if not r.isValid() or not r.crs().isValid():
             raise ValueError(_t("表示ラスタを開けません。"))
         pt = QgsCoordinateTransform(
@@ -226,8 +226,8 @@ def apply(root, m, layers, s, dest=None, activate=False):
             > 1e-8
         ):
             raise ValueError(_t("表示原点が一致しません。"))
-        r.setCustomProperty("riverxs/view05", v.id())
-        r.setCustomProperty("riverxs/derived_id", groupid)
+        r.setCustomProperty("bathyassist/view05", v.id())
+        r.setCustomProperty("bathyassist/derived_id", groupid)
         limits = (
             [-meta["limit"], meta["limit"]] if k == "delta" else meta["range"]
         )
@@ -246,7 +246,7 @@ def apply(root, m, layers, s, dest=None, activate=False):
         rn = tree.findLayer(r.id())
         on = (
             node.itemVisibilityChecked()
-            if rn is None or not v.customProperty("riverxs/style05")
+            if rn is None or not v.customProperty("bathyassist/style05")
             else rn.itemVisibilityChecked()
         )
         if rn is None:
@@ -274,12 +274,12 @@ def apply(root, m, layers, s, dest=None, activate=False):
         )
         rule = renderer.rootRule().children()[0]
         rule.setFilterExpression(
-            predicates[int(v.customProperty("riverxs/index"))]
+            predicates[int(v.customProperty("bathyassist/index"))]
         )
         rule.setLabel(_t("格子線"))
         v.setRenderer(renderer)
         v.setOpacity(s["opacity"] / 100)
-        v.setCustomProperty("riverxs/style05", json.dumps(s))
+        v.setCustomProperty("bathyassist/style05", json.dumps(s))
         v.triggerRepaint()
         rn.setItemVisibilityChecked(on)
         node.setItemVisibilityChecked(on and s["grid"])
@@ -303,7 +303,7 @@ def restore(root, m, ls):
     for map_layer in ls:
         if L.role(map_layer) not in ("bed", "support", "change"):
             continue
-        j = int(map_layer.customProperty("riverxs/index"))
+        j = int(map_layer.customProperty("bathyassist/index"))
         meta = m["area"]
         lim = meta.get("limit") or 0.01
         tmp = view.styled(
@@ -316,13 +316,13 @@ def restore(root, m, ls):
         map_layer.setRenderer(tmp.renderer().clone())
         map_layer.setOpacity(1)
         for r in QgsProject.instance().mapLayers().values():
-            if r.customProperty("riverxs/view05") == map_layer.id():
+            if r.customProperty("bathyassist/view05") == map_layer.id():
                 node = tree.findLayer(r.id())
                 tree.findLayer(map_layer.id()).setItemVisibilityChecked(
                     node.itemVisibilityChecked()
                 )
                 node.setItemVisibilityChecked(False)
-        map_layer.removeCustomProperty("riverxs/style05")
+        map_layer.removeCustomProperty("bathyassist/style05")
         map_layer.triggerRepaint()
 
 
@@ -350,7 +350,7 @@ def dialog(plugin):
             ls = [
                 map_layer
                 for map_layer in QgsProject.instance().mapLayers().values()
-                if map_layer.customProperty("riverxs/run") == m["run_id"]
+                if map_layer.customProperty("bathyassist/run") == m["run_id"]
                 and L.role(map_layer) in ("bed", "support", "change", "point")
             ]
             if vector:
@@ -395,13 +395,13 @@ def layer_switches(plugin):
     project = QgsProject.instance()
     tree = project.layerTreeRoot()
     for layer in project.mapLayers().values():
-        role = layer.customProperty("riverxs/kind") or L.role(layer)
-        if not role and layer.customProperty("riverxs/state") == "candidate":
+        role = layer.customProperty("bathyassist/kind") or L.role(layer)
+        if not role and layer.customProperty("bathyassist/state") == "candidate":
             role = "original"
-        if layer.customProperty("riverxs/view05"):
+        if layer.customProperty("bathyassist/view05"):
             role = "raster"
         if (
-            layer.customProperty("riverxs/view05")
+            layer.customProperty("bathyassist/view05")
             and Path(layer.source()).stem == "support"
         ):
             role = "support"
@@ -426,7 +426,7 @@ def layer_switches(plugin):
             if not n:
                 continue
             value = item.checkState() == Qt.CheckState.Checked
-            k = "riverxs/previous05"
+            k = "bathyassist/previous05"
             if reset:
                 old = n.customProperty(k, "")
                 if old not in ("on", "off"):

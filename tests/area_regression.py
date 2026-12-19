@@ -5,8 +5,8 @@ from unittest.mock import patch
 import numpy as np
 from qgis.core import QgsApplication
 from osgeo import ogr, gdal
-from riverxs_qgis import workflow as w, domain, spatial, i18n
-from riverxs_qgis.engine import surface as sf
+from bathyassist_qgis import workflow as w, domain, spatial, i18n
+from bathyassist_qgis.engine import surface as sf
 app=QgsApplication([],False)
 app.initQgis()
 paths=[Path(w.__file__).parent/'demo'/('area_'+k+'.csv') for k in ('before','after')]

@@ -1,13 +1,25 @@
 """Synthetic same-day correction, adoption, time labels and ordering."""
 from testflow import *
-from riverxs_qgis import survey_time as st, datum, domain, profiles
-from riverxs_qgis.engine import core
+from bathyassist_qgis import survey_time as st, datum, domain, profiles
+from bathyassist_qgis.engine import core
 from unittest.mock import patch
 from qgis.core import QgsLayoutItemLabel
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 with tempfile.TemporaryDirectory() as folder, patch.object(st, 'enabled', return_value=False):
     tmp=Path(folder)
+    for namespace in ("RiverXS_", "BathyAssist_"):
+        old_dir=tmp/(namespace+"protected")
+        old_dir.mkdir()
+        (old_dir/"manifest.json").write_text("{}")
+        child=old_dir/"child"
+        child.mkdir()
+        try:
+            w.validate(child)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Output root within result directory")
     imported=[l.input_layer(*w.ingest(tmp,f,'raw','+09:00')) for f in raw]
     assert '09:00–09:10' in imported[0].name() and '09:20–09:30' in imported[1].name()
     data=w.run(tmp,'correct',raw,water=water,datum='TEST',evidence='synthetic')
@@ -52,7 +64,7 @@ with tempfile.TemporaryDirectory() as folder, patch.object(st, 'enabled', return
     st.refresh()
     assert ':' not in vectors[1].name() and saved==[v.id() for v in vectors]
     for v, row in zip(pts,[a,b]):
-        v.removeCustomProperty('riverxs/timeLabel')
+        v.removeCustomProperty('bathyassist/timeLabel')
         v.setName(row['date']+' points '+row['survey_id'][:5])
     st.register_previous()
     st.refresh()

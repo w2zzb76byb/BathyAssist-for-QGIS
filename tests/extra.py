@@ -3,8 +3,8 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 from qgis.core import *
-from riverxs_qgis import analysis as a,lines
-from riverxs_qgis.engine import core,surface as sf,correction19
+from bathyassist_qgis import analysis as a,lines
+from bathyassist_qgis.engine import core,surface as sf,correction19
 app=QgsApplication([],False);app.initQgis()
 def reject(fn):
     try:fn()

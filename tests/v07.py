@@ -11,9 +11,9 @@ from qgis.PyQt.QtGui import QImage, QColor
 from qgis.core import QgsApplication, QgsProject, QgsLayoutItemMap, QgsLayoutItemLabel
 from qgis.gui import QgsMessageBar, QgsLayoutView, QgsMapCanvas
 from osgeo import gdal, ogr
-from riverxs_qgis import (classFactory, workflow as w, forms, domain, layers as L, datum,
+from bathyassist_qgis import (classFactory, workflow as w, forms, domain, layers as L, datum,
                           display_grid as dg, support_classes as sc, boundary_audit as ba)
-from riverxs_qgis.engine import surface as sf
+from bathyassist_qgis.engine import surface as sf
 app=QgsApplication([],False)
 app.initQgis()
 project=QgsProject.instance()
@@ -72,7 +72,7 @@ def domain_ready(m):
 def test_inputs(root,ls,p):
     pts=ls[:2]
     beds=ls[2:4]
-    from riverxs_qgis.saved_form import settings_for_pair
+    from bathyassist_qgis.saved_form import settings_for_pair
     import copy
     original = [L.binding(x) for x in beds]
     for key in ('origin','outer','shape','grid_first_center','reference_m','gis_crs','edge_policy','boundary_contact_m','inside_only'):
@@ -90,7 +90,7 @@ def test_inputs(root,ls,p):
         a,b=boxes(d)
         assert a.currentData()==b.currentData()==None
         ids=[a.itemData(i) for i in range(1,a.count())]
-        dt=[project.mapLayer(i).customProperty('riverxs/date') for i in ids]
+        dt=[project.mapLayer(i).customProperty('bathyassist/date') for i in ids]
         assert dt==sorted(dt)
         h=d.findChild(QLineEdit,'option_h')
         eps=d.findChild(QLineEdit,'threshold')
@@ -200,7 +200,7 @@ def test_coordinates(folder,m,layers):
     return rs
 
 def test_windows(p,change,root):
-    from riverxs_qgis import designer
+    from bathyassist_qgis import designer
     records=[]
     class LayoutView(QgsLayoutView):
         def zoomFull(self):
@@ -266,7 +266,7 @@ def test_windows(p,change,root):
     p.iface.openLayoutDesigner.side_effect=None
 
 def test_orientation(root):
-    from riverxs_qgis.engine import core
+    from bathyassist_qgis.engine import core
     from boundary_cases import rect,origin
     square=rect(0.,0.,4.,4.)
     xy=np.array([[x,y] for x in range(5) for y in range(5)],float)
@@ -298,7 +298,7 @@ def test_orientation(root):
             if poly==ll and not norm:
                 old_result=folder
             if poly==ll and norm:
-                from riverxs_qgis.compare_local import compare
+                from bathyassist_qgis.compare_local import compare
                 diff=compare(old_result/'area',folder/'area')
                 assert set(diff['different_conditions'])=={'edge_policy','contact_m'}
             if norm:

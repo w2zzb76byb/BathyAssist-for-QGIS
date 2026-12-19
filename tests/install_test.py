@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     sys.path.insert(0,str(folder));utils.plugin_paths=[str(folder)]
     utils.iface=Mock();utils.iface.mainWindow.return_value=QMainWindow()
     utils.updateAvailablePlugins()
-    name='riverxs_qgis'
+    name='bathyassist_qgis'
     assert name in utils.available_plugins,utils.available_plugins
     for i in range(2):
         assert utils.loadPlugin(name)

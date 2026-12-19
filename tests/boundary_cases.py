@@ -4,9 +4,9 @@ import tempfile, csv, json, os, math
 import numpy as np
 from osgeo import ogr, gdal
 from qgis.core import QgsApplication, QgsVectorLayer
-from riverxs_qgis import layers as L
-from riverxs_qgis import workflow as w, spatial
-from riverxs_qgis.engine import surface as sf, core
+from bathyassist_qgis import layers as L
+from bathyassist_qgis import workflow as w, spatial
+from bathyassist_qgis.engine import surface as sf, core
 origin=[10.,-150.]
 
 def rect(x0,y0,x1,y1):

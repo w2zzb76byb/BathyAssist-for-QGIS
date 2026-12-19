@@ -388,7 +388,7 @@ def export(project, folder, ids=None):
         out = Path(tmp) / "result"
         out.mkdir()
         audit = dict(
-            version="0.10-alpha",
+            version="0.11.0",
             context=project.context,
             origin=project.origin,
             outer=project.outer,

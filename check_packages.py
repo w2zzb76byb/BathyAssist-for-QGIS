@@ -1,4 +1,4 @@
-"""QGIS Python. Supply the directory of trusted v0.10 installer and v0.7 examples."""
+"""QGIS Python. Supply the directory of trusted v0.11.0 installer and v0.7 examples."""
 import os
 os.environ['QT_QPA_PLATFORM']='offscreen'
 from pathlib import Path
@@ -12,7 +12,7 @@ from qgis.PyQt import sip
 from qgis.gui import QgsMapCanvas
 with TemporaryDirectory() as tmp:
     root=Path(tmp)
-    for name in ['RiverXS_for_QGIS_v0.10-alpha.zip','RiverXS_QGIS_v0.7-alpha_examples.zip']:
+    for name in ['BathyAssist_for_QGIS_v0.11.0.zip','RiverXS_QGIS_v0.7-alpha_examples.zip']:
         p=Path(sys.argv[1])/name
         with ZipFile(p) as z:z.extractall(root)
     sys.path.insert(0,str(root))
@@ -20,7 +20,7 @@ with TemporaryDirectory() as tmp:
     app.initQgis()
     english = '--english' in sys.argv
     app.setTranslation('en_US' if english else 'ja')
-    from riverxs_qgis import classFactory,workflow as w,layers
+    from bathyassist_qgis import classFactory,workflow as w,layers
     assert Path(w.__file__).resolve().parent.parent==root
     p=classFactory(Mock())
     p.iface.mainWindow.return_value=QMainWindow()

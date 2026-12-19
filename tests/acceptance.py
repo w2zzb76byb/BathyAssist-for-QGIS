@@ -2,8 +2,8 @@
 from testflow import *
 import csv,shutil,numpy as np
 from unittest.mock import patch
-from riverxs_qgis import lines,forms
-from riverxs_qgis.engine import correction19 as c,core
+from bathyassist_qgis import lines,forms
+from bathyassist_qgis.engine import correction19 as c,core
 def reject(func):
     try:func()
     except (ValueError,FileNotFoundError):return
@@ -91,7 +91,7 @@ def main(root):
     layer=lines.display(bundle);layer.selectAll();frozen=lines.freeze(layer,root);profiles=lines.confirmed(frozen)
     draft=lines.save_draft(layer,root)
     original=lines.load_draft(draft)
-    restored=lines.load_draft(initial=original.customProperty('riverxs/initial'))
+    restored=lines.load_draft(initial=original.customProperty('bathyassist/initial'))
     assert restored.featureCount()==original.featureCount()==3
     reject(lambda:lines.confirmed(original))
     print('draft restore 3 unconfirmed candidates')

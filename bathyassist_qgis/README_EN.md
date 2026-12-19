@@ -1,20 +1,25 @@
-# RiverXS for QGIS 0.10-alpha
+# BathyAssist for QGIS 0.11.0
+
+> **0.11.0 · Experimental** — Separate plugin ID. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+>
+> **独立した実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+
 
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
 
-**Experimental · GPL-3.0-or-later** · [Issues](https://github.com/w2zzb76byb/RiverXS-for-QGIS/issues) OpenAI does not endorse or warrant this plugin.
+**Experimental · GPL-3.0-or-later** · [Issues](https://github.com/w2zzb76byb/BathyAssist-for-QGIS/issues) OpenAI does not endorse or warrant this plugin.
 
 [日本語](README_JA.md) · [Known issues](FAQ.md) · [Dependencies](THIRD_PARTY.md)
 
-RiverXS compares repeated sonar surveys. It corrects depths using recorded water levels, samples bed surfaces along fixed transects and estimates changes on shared, supported cells. Check positioning, vertical datum, datum evidence and coverage before reporting a result.
+BathyAssist compares repeated sonar surveys. It corrects depths using recorded water levels, samples bed surfaces along fixed transects and estimates changes on shared, supported cells. Check positioning, vertical datum, datum evidence and coverage before reporting a result.
 
 ## First run
 
-Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. RiverXS does not install dependencies.
+Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. BathyAssist does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **RiverXS_for_QGIS_v0.10-alpha.zip** without unpacking it. A separate QGIS profile can keep an older version available.
-2. Restart QGIS. Open **RiverXS → About RiverXS**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.11.0.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+2. Restart QGIS. Open **BathyAssist → About BathyAssist**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
 
@@ -48,7 +53,7 @@ All inputs in 04 start empty unless you continue from a completion dialog. To re
 
 ## Drawing and boundaries
 
-RiverXS boundaries are hollow even when selected. Exclusions use dashed lines. Grid lines are limited to the applicable cells. The centre rule still counts whole cells and a boundary cell may extend beyond the polygon. Changing layer style does not alter area or volume.
+BathyAssist boundaries are hollow even when selected. Exclusions use dashed lines. Grid lines are limited to the applicable cells. The centre rule still counts whole cells and a boundary cell may extend beyond the polygon. Changing layer style does not alter area or volume.
 
 A supported cell contributes its whole square area. The local EN intersection audit records counted area beyond the perimeter, counted area inside exclusions and uncounted interior including gaps. See boundary_audit in area/metadata.json and the dated boundary_cells.csv. With no outer polygon, there is no estimate of missing interior area. Changing the appearance cannot correct the integral. Outside volumes are estimates from the same centre values and threshold. Missing locations have no assigned elevations.
 
@@ -75,5 +80,5 @@ The machine-readable folders, schema keys, support codes and identifiers stay st
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
 
-### Survey times in 0.10-alpha
+### Survey times in 0.11.0
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.

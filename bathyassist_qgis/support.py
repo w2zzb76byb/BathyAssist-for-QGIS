@@ -21,7 +21,7 @@ def record(error):
     if system not in ("Linux", "Windows", "Darwin"):
         system = "Other"
     return (
-        f"{code} RiverXS 0.10-alpha OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
+        f"{code} BathyAssist 0.11.0 OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
         f" Qt={QT_VERSION_STR}"
         f" Python={sys.version_info.major}.{sys.version_info.minor}"
     )
@@ -29,7 +29,7 @@ def record(error):
 
 def warn(parent, error):
     line = record(error)
-    QgsMessageLog.logMessage(line, "RiverXS", Qgis.MessageLevel.Warning)
+    QgsMessageLog.logMessage(line, "BathyAssist", Qgis.MessageLevel.Warning)
     hints = {
         "RX01": _t(
             "QGIS付属環境の NumPy、SciPy、Matplotlib、GDAL/OGR、PROJ"
@@ -46,7 +46,7 @@ def warn(parent, error):
     detail = str(error) if isinstance(error, ValueError) else ""
     QMessageBox.warning(
         parent,
-        "RiverXS",
+        "BathyAssist",
         line
         + "\n"
         + hints[line[:4]]
