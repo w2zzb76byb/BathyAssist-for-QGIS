@@ -34,7 +34,7 @@ def check():
             assert 'Ryuna Abe' in about.call_args.args[2]
         from qgis.PyQt.QtWidgets import QPushButton,QComboBox
         def accept(dialog):
-            if '0.8-alpha' in dialog.windowTitle():
+            if '0.10-alpha' in dialog.windowTitle():
                 inputs=dialog.findChildren(QLineEdit)
                 for widget,v in zip(inputs,[*paths,dest]):widget.setText(str(v))
                 next(b for b in dialog.findChildren(QPushButton) if '入力概要' in b.text()).click()

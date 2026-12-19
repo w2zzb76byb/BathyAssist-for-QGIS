@@ -1,6 +1,6 @@
 # RiverXS for QGIS
 
-**0.8-alpha · Experimental**  
+**0.10-alpha · Experimental**  
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
 
@@ -14,13 +14,19 @@ RiverXS は、測深データと水位記録の対応付け、河床面の生成
 
 ## Try the example / 人工デモ
 
-1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **RiverXS_for_QGIS_v0.8-alpha.zip**. Keep earlier projects and run folders intact. Restart QGIS.
+1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **RiverXS_for_QGIS_v0.10-alpha.zip**. Keep earlier projects and run folders intact. Restart QGIS.
 2. Choose **RiverXS → Synthetic demo** and a writable folder. Inspect the raster and the shared area. The bundled example contains simulated observations.
 3. Choose **06 Create outputs → Four-panel map, PNG and PDF**. Select the change layer. Check the legend and both saved figures.
 
 QGISの「ZIPからインストール」でプラグイン本体を指定します。再起動後、「人工デモ」→「06 成果物の作成」→「4分割図・PNG・PDF」で操作を確認できます。表示言語はQGISが日本語のとき日本語、それ以外は英語です。
 
 The QGIS application language selects the interface and new figures. RiverXS displays Japanese when QGIS uses Japanese and English otherwise. Restart QGIS after changing language. This build targets QGIS 3.40–3.x and 4.x with Python 3.10 or later, NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours need ContourPy. Check availability in the QGIS Python environment. Some platform combinations remain untested.
+
+## XLSX safety / 水位表の読み込み
+
+Use the 0.10-alpha installer for water workbooks. RiverXS reads the first internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
+
+水位表の読み込みには0.10-alphaを使ってください。QGIS付属のQtでブック内の先頭シートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
 
 ## Interpretation / 読み方
 
@@ -33,7 +39,7 @@ Change is target minus baseline. A positive value indicates deposition. Each ret
 From the source root, use the Python environment supplied with QGIS.
 
 ~~~sh
-python build.py
+python build.py --release
 python run_tests.py
 ~~~
 
@@ -44,3 +50,6 @@ The installer is built from the reviewed file list in manifest.json. The test ru
 Use only synthetic data in issue reports. Include the version, reproducible steps and the reviewed RX diagnostic line. Keep maps, coordinates, survey data, local file paths, identifiers and full logs private. No individual support, maintenance schedule or endorsement by OpenAI is promised.
 
 不具合報告は人工データの再現手順と環境情報を中心にしてください。実測データ・位置・画面写真・パス・詳細ログ・確認者情報は公開しないでください。個別対応や保守期間の保証はありません。
+
+### Survey times in 0.10-alpha
+Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.

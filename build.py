@@ -8,7 +8,7 @@ m=cfg['general']
 def check(test,msg):
     if not test:raise ValueError(msg)
 check(m['author']=='Ryuna Abe' and m['name']=='RiverXS for QGIS' and m.getboolean('experimental'),'metadata')
-check(m['version']=='0.8-alpha','review new version and update tests')
+check(m['version']=='0.10-alpha','review new version and update tests')
 for f in [Path('README.md'),p/'README_EN.md',p/'README_JA.md',p/'plugin.py']:
     s=f.read_text(encoding='utf8')
     check('Development assistance: ChatGPT (OpenAI)' in s and 'Ryuna Abe' in s,f)
@@ -26,17 +26,17 @@ files=[]
 for f in sorted(Path('.').rglob('*')):
     if '.git' in f.parts or '__pycache__' in f.parts:continue
     check(not f.is_symlink(),f)
-    if not f.is_file() or f.name=='RiverXS_for_QGIS_v0.8-alpha.zip':continue
+    if not f.is_file() or f.name=='RiverXS_for_QGIS_v0.10-alpha.zip':continue
     check(f.suffix in ('.py','.txt','.md','.svg','.csv','.json') or f.name in ('LICENSE','.gitignore','.gitattributes'),f)
     s=f.read_text(encoding='utf-8-sig')
     check('\0' not in s and not re.search(r'(?i)(?:[a-z]:[\\/]Users[\\/]|/h[o]me/[^/]+/|/U[s]ers/[^/]+/|/work[s]pace/|AKIA[A-Z0-9]{16}|gh[pousr]_[a-z0-9]{30,}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|token)\s*=\s*["\x27][^"\x27]{8,})',s),f)
     if p in f.parents:files.append(f)
 approved=json.loads(Path('manifest.json').read_text())
 check(approved=={str(f.as_posix()):hashlib.sha256(f.read_bytes()).hexdigest() for f in files},'unreviewed plugin files')
-out=Path('RiverXS_for_QGIS_v0.8-alpha.zip')
+out=Path('RiverXS_for_QGIS_v0.10-alpha.zip')
 with zipfile.ZipFile(out,'w') as z:
     for f in files:
-        i=zipfile.ZipInfo(f.as_posix(),(2026,12,18,0,0,0));i.create_system=3;i.external_attr=0o100644<<16
+        i=zipfile.ZipInfo(f.as_posix(),(2026,12,19,0,0,0));i.create_system=3;i.external_attr=0o100644<<16
         z.writestr(i,f.read_bytes(),compress_type=8,compresslevel=9)
 with zipfile.ZipFile(out) as z:
     check(out.stat().st_size<25000000 and not z.testzip() and all(z.read(f.as_posix())==f.read_bytes() for f in files),'ZIP')

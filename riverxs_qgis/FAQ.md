@@ -11,6 +11,10 @@
 - **RX99** Retry the artificial demo in a fresh profile. 出力を使う前に新規プロファイルで人工例を再確認。
 - **Reporting** Share only the RiverXS RX line after review. Never attach raw files, project files, screenshots, full logs, paths or coordinates. 公開Issueには人工例の再現手順と確認したRX行だけを記載。診断JSON、端末内詳細、地図や実測結果の添付禁止。
 
+## 0.10-alpha
+
+- **XLSX import stopped / 水位表で停止した場合**　Check the first worksheet and the [XML limits](README_EN.md#reading-water-workbooks). Work with a trusted copy. [上限と対応形式](README_JA.md#水位excelの読み込み)を確認し、信頼できる元データから必要な行だけを新しいブックに保存してください。補正の前後をカバーする観測行を残してください。
+
 ## 0.8-alpha
 
 - **Language / 言語**　Restart QGIS after changing its interface language. Japanese selects Japanese. All other languages use English. 言語はQGISの表示言語に従います。既存のレイヤ名や測線名は保持します。

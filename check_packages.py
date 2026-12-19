@@ -1,4 +1,4 @@
-"""QGIS Python. Supply the directory of trusted v0.8 installer and v0.7 examples."""
+"""QGIS Python. Supply the directory of trusted v0.10 installer and v0.7 examples."""
 import os
 os.environ['QT_QPA_PLATFORM']='offscreen'
 from pathlib import Path
@@ -12,7 +12,7 @@ from qgis.PyQt import sip
 from qgis.gui import QgsMapCanvas
 with TemporaryDirectory() as tmp:
     root=Path(tmp)
-    for name in ['RiverXS_for_QGIS_v0.8-alpha.zip','RiverXS_QGIS_v0.7-alpha_examples.zip']:
+    for name in ['RiverXS_for_QGIS_v0.10-alpha.zip','RiverXS_QGIS_v0.7-alpha_examples.zip']:
         p=Path(sys.argv[1])/name
         with ZipFile(p) as z:z.extractall(root)
     sys.path.insert(0,str(root))

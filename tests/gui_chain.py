@@ -11,7 +11,7 @@ def chain(root):
     imported=[l.input_layer(*w.ingest(root,p,'raw','+09:00')) for p in raw]
     imported.append(l.input_layer(*w.ingest(root,water,'water','+09:00')))
     def enter(d):
-        if '0.8-alpha' not in d.windowTitle():return 1
+        if '0.10-alpha' not in d.windowTitle():return 1
         combos=d.findChildren(QComboBox)
         if not plugin.points:
             for box,layer in zip(combos,imported):

@@ -1,5 +1,18 @@
 # RiverXS for QGIS
 
+## 0.10-alpha · 2026-12-19
+
+- 同日調査の時刻順と図・レイヤの時刻表示に対応。テスト用CSV名を英数字に統一。
+- Check non-overlapping same-day intervals, show survey times and use ASCII sample names.
+
+## 0.9-alpha · 2026-12-19
+
+- 水位表の読み込みを共通化。QGIS付属のQtでXMLを処理し、DTD、外部シート参照、重複した読込部品や上限を超える入力を拒否します。水位補正の計算式とKST・JSTの列を維持しています。
+- 保存面の再利用時に1枚目の格子と2枚目の形状・座標・マスクを照合します。手動測線の属性フォームには現行のQGIS列挙型を使います。
+- 変数名、明示的なインポート、Python 3.10向けの引用符と書式を整理しました。
+- Both water-level engines use a bounded XLSX reader. It rejects DTDs, external worksheet targets, duplicate input parts and oversized input.
+- Grid reuse checks compare dimensions, coordinates and masks. The manual transect tool uses the current QGIS form suppression API. This update also clarifies time zone and label handling and fixes Python 3.10 syntax.
+
 ## 0.8-alpha · 2026-12-18
 
 - QGISの表示言語と連動。日本語以外は英語。入力、警告、凡例、断面図、印刷レイアウトに適用。

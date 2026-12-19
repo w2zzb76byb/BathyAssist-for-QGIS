@@ -1,7 +1,7 @@
 """Run from repository root with QGIS Python against a locally built ZIP."""
 from pathlib import Path
 import json, shutil, os, subprocess, sys, tempfile, zipfile, hashlib
-archive=Path('RiverXS_for_QGIS_v0.8-alpha.zip').resolve()
+archive=Path('RiverXS_for_QGIS_v0.10-alpha.zip').resolve()
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['PYTHONNOUSERSITE']='1'
 with tempfile.TemporaryDirectory() as tmp:
@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def sources():
         return {p:hashlib.sha256(p.read_bytes()).hexdigest() for k in ['samples','cases','demo'] for p in (d/k).rglob('*') if p.is_file()}
     old=sources()
-    for key in 'english ui73 named_export import71 datum71 area_regression area_regression_en boundary_cases v07 v06 v05 research interaction space_test investigate install_test privacy verify extra gui_chain boundary acceptance'.split():
+    for key in 'time10 review09 english ui73 named_export import71 datum71 area_regression area_regression_en boundary_cases v07 v06 v05 research interaction space_test investigate install_test privacy verify extra gui_chain boundary acceptance'.split():
         print(key,flush=True)
         script=key.removesuffix('_en')+'.py'
         harness=[] if key in ('install_test','english','privacy') else ['test_session.py','en' if key.endswith('_en') else 'ja']

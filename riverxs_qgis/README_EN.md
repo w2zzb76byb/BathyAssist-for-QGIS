@@ -1,4 +1,4 @@
-# RiverXS for QGIS 0.8-alpha
+# RiverXS for QGIS 0.10-alpha
 
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
@@ -13,10 +13,16 @@ RiverXS compares repeated sonar surveys. It corrects depths using recorded water
 
 Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. RiverXS does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **RiverXS_for_QGIS_v0.8-alpha.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **RiverXS_for_QGIS_v0.10-alpha.zip** without unpacking it. A separate QGIS profile can keep an older version available.
 2. Restart QGIS. Open **RiverXS → About RiverXS**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
+
+## Reading water workbooks
+
+Use a standard XLSX with the first worksheet stored inside the workbook. QGIS supplies the Qt XML reader. DTDs, external worksheet targets, ambiguous parts, encrypted parts and unreadable XML cause the import to stop. Work on a copy if the file needs to be saved again. Keep the original timestamps and vertical datum unchanged.
+
+The limits are 4,096 ZIP entries, 64 MiB per XML part and 128 MiB total across the parts read. Each XML part may have up to 1,000,000 elements and 64 levels. The correction scripts require defusedxml when run without QGIS Qt. The plugin installs no libraries.
 
 ## From soundings to a comparison
 
@@ -68,3 +74,6 @@ In **Display and save**, show either date or both. Hiding one date changes the f
 The machine-readable folders, schema keys, support codes and identifiers stay stable across languages. The descriptive grid CSV column class follows the UI language for new runs. For automated comparisons, read the numeric support and delta_m fields with the recorded threshold. Some internal quality keys, earlier run records and legacy correction logs retain Japanese text.
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
+
+### Survey times in 0.10-alpha
+Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
