@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Please cite the version of BathyAssist for QGIS used in your analysis."
+type: software
+title: "BathyAssist for QGIS"
+authors:
+  - family-names: Abe
+    given-names: Ryuna
+    orcid: "https://orcid.org/0009-0009-9637-5096"
+version: "0.15.3"
+doi: "10.5281/zenodo.25563373"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/w2zzb76byb/BathyAssist-for-QGIS"
+url: "https://plugins.qgis.org/plugins/bathyassist_qgis/"
+abstract: >-
+  Experimental QGIS plugin for comparing repeated sonar surveys. It matches
+  soundings with water levels, maps depth and bed elevation, estimates
+  deposition and erosion over shared interpolation support, and compares
+  cross-sections.
+keywords:
+  - QGIS
+  - bathymetry
+  - sediment
+  - cross-sections
