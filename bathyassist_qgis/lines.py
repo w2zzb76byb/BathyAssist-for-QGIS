@@ -75,7 +75,9 @@ def candidate_layer():
 
 @policy.scoped
 def detect(path, radius=0, date=None):
-    s = core.load_survey(path)
+    from .engine.correction19 import parse_timezone
+    zone = date.get("zone", "+09:00") if isinstance(date, dict) else "+09:00"
+    s = core.load_survey(path, tz=parse_timezone(zone)[0])
     s.allow_zero = policy.zero.get()
     origin = core.default_origin(s)
     if isinstance(date, dict):

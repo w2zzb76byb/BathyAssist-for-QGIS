@@ -433,8 +433,10 @@ class Editor(QDialog):
                     + _t(" は面測量です。選択から外してください。")
                 )
             items.append((path, date, m.get("allow_zero", False)))
-        if not items or self.p.job:
-            raise ValueError(_t("処理中または未選択です。"))
+        if self.p.job:
+            return self.p._notify_busy()
+        if not items:
+            raise ValueError(_t("対象レイヤを選択してください。"))
 
         def worker(task):
             out = []

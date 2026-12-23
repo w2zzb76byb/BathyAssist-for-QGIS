@@ -219,10 +219,14 @@ class Profile:
 
 
 def sha_file(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as src:
+        for chunk in iter(lambda: src.read(1024*1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def parse_time(value):
+def parse_time(value, tz=JST):
     value = str(value).strip()
     try:
         x = float(value)
@@ -232,11 +236,11 @@ def parse_time(value):
         pass
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=JST)
+        dt = dt.replace(tzinfo=tz)
     return dt.timestamp() * 1000
 
 
-def load_survey(path, mode="line", name=None):
+def load_survey(path, mode="line", name=None, tz=JST):
     path = Path(path)
     raw = path.read_bytes()
     try:
@@ -252,7 +256,7 @@ def load_survey(path, mode="line", name=None):
         raise ValueError(_t("CSVが空です。"))
     aliases = {
         "lat": ["latitude", "lat", "緯度"],
-        "lon": ["longitude", "lon", "lng", "経度"],
+        "lon": ["longitude", "longtitude", "lon", "lng", "経度"],
         "depth": [
             "depth",
             "depth_m",
@@ -261,7 +265,7 @@ def load_survey(path, mode="line", name=None):
             "水深(m)",
             "corrected_depth_m",
         ],
-        "temp": ["temperature", "temperature_c", "temp", "水温"],
+        "temp": ["temperature", "temperature_c", "temp_c", "temp", "水温"],
         "time": [
             "timestamp",
             "unix_ms",
@@ -280,6 +284,12 @@ def load_survey(path, mode="line", name=None):
     }
     header = [v.strip().lower() for v in lines[0][1]]
     has_header = any(v in aliases["lat"] for v in header)
+    if (
+        has_header
+        and "longtitude" in header
+        and sum(v in aliases["lon"] for v in header) > 1
+    ):
+        raise ValueError(_t("CSV見出しが重複しています。"))
     if (
         has_header
         and "depth_corrected_m" in header
@@ -323,33 +333,10 @@ def load_survey(path, mode="line", name=None):
             )
         lines = lines[1:]
     else:
-        if len(header) < 5:
-            raise ValueError(
-                _t(
-                    "ヘッダーなしCSVは緯度・経度・水深・水温・UNIXミリ秒の5列が必要です。"
-                )
-            )
-        # Check actual magnitudes; the vendor README reverses
-        # temperature/time in this export.
-        sample = lines[:1000]
-        med = []
-        for j in (3, 4):
-            vals = []
-            for _, r in sample:
-                try:
-                    vals.append(abs(float(r[j])))
-                except (ValueError, IndexError):
-                    pass
-            med.append(np.median(vals) if vals else 0)
-        if sum(v > 1e11 for v in med) != 1:
-            raise ValueError(
-                _t(
-                    "時刻列を確定できません。ヘッダー付きの標準CSVへ変換してください。"
-                )
-            )
-        ti = 3 if med[0] > 1e11 else 4
+        from .observations import infer
+        _, cols = infer(header)
         mapping = dict(
-            lat=0, lon=1, depth=2, temp=7 - ti, time=ti, bed=None
+            zip(("lat", "lon", "depth", "temp", "time"), cols), bed=None
         )
     if not lines:
         raise ValueError(_t("CSVにデータ行がありません。"))
@@ -365,7 +352,7 @@ def load_survey(path, mode="line", name=None):
             j = mapping[k]
             try:
                 v = (
-                    (parse_time(r[j]) if k == "time" else float(r[j]))
+                    (parse_time(r[j], tz) if k == "time" else float(r[j]))
                     if j is not None and r[j].strip()
                     else np.nan
                 )
@@ -399,11 +386,26 @@ def load_survey(path, mode="line", name=None):
                 if valid_raw and measured >= 0 and np.isfinite(measured)
                 else np.nan
             )
-            if cell("gps_valid").lower() in ("0", "false"):
+            if "gps_valid" in header and cell("gps_valid").lower() not in (
+                "1",
+                "true",
+            ):
                 vals[:2] = [np.nan, np.nan]
-            if cell("depth_valid").lower() in ("0", "false") or (
-                "water_coverage" in header
-                and cell("water_coverage") != "in_range"
+            # Keep the trace, row ID and time for diagnostics. A present
+            # quality flag must explicitly clear the height for profile use.
+            if (
+                (
+                    "depth_valid" in header
+                    and cell("depth_valid").lower() not in ("1", "true")
+                )
+                or (
+                    "water_coverage" in header
+                    and cell("water_coverage") != "in_range"
+                )
+                or (
+                    "review_depth_flag" in header
+                    and cell("review_depth_flag").lower() not in ("0", "false")
+                )
             ):
                 vals[2] = vals[5] = np.nan
             if cell("reference_el_m"):
@@ -439,7 +441,7 @@ def load_survey(path, mode="line", name=None):
         2, 0.01 * len(t)
     )
     date = (
-        datetime.fromtimestamp(float(np.median(t)) / 1000, JST)
+        datetime.fromtimestamp(float(np.median(t)) / 1000, tz)
         .date()
         .isoformat()
         if len(t)
@@ -824,7 +826,7 @@ def detect_sections(survey, origin, settings):
     return out, report
 
 
-def load_water(path):
+def load_water(path, tz=JST):
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows:
@@ -842,7 +844,7 @@ def load_water(path):
         if r.get("timestamp", "").strip():
             out.append(
                 dict(
-                    timestamp=parse_time(r["timestamp"]),
+                    timestamp=parse_time(r["timestamp"], tz),
                     level=level,
                     datum=datum,
                 )

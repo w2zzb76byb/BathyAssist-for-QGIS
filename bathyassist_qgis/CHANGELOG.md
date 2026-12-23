@@ -1,5 +1,82 @@
 # BathyAssist for QGIS
 
+## 0.15.3 · Experimental
+
+- 4分割図の右下に「縮尺（4図共通）」と表示します。比較元の地図に連動する縮尺バーは、通常版と背景地図付き版それぞれの表示範囲に合わせて目盛を選びます。
+- 処理中に別の取り込み等を開始すると、再操作の案内が出ます。次の処理は予約されません。処理の中断や実際の入力エラーの通知は引き続き利用できます。
+- 補正、TIN・IDW、支持判定、堆積・侵食量、水温の扱いは0.15.2と同じです。
+
+The shared scale bar now has a caption and a dedicated space below the right panel. Standard and basemap layouts each use their own baseline extent. Requests blocked by an active task show an informational notice. Try the action again after completion. No changes to calculations or temperature handling since 0.15.2.
+
+## 0.15.2 · Experimental
+
+4分割図の通常版・背景地図付き版に共通のメートル縮尺バーを追加しました。
+
+Add a common editable metric scale bar to standard and basemap four-panel layouts.
+
+## 0.15.1 · Experimental
+
+複数日の水位観測などで、有効な開始・終了日時を「時刻不明」と表示する問題を修正しました。06の背景地図付き4分割図では右下の「領域外」を透明にしました。「両日なし」は灰色のままです。通常版、補正・積算の計算、比較条件は変わりません。
+
+Layer labels now show both endpoints of valid multi-day records. In four-panel copies with a basemap, the support panel shows the map outside the analysis domain. Unsupported cells inside it stay grey. Standard maps, water-level correction, volumes and comparison rules are unchanged.
+
+## 0.15.0 · Experimental
+
+03の水深と河床標高の違いを明記し、調査1回分の作図では2時期比較の案内を省きました。06の通常・派生4分割図は、指定した背景レイヤと出典を含む別のPDF・PNGも保存できます。解析値と通常版の地図範囲は従来と同じです。
+
+03 explains depth and bed elevation and hides comparison controls for a single survey. 06 can save an additional four-panel PDF and PNG with a credited project raster for both standard and derived results. Calculations and the original map extent are unchanged.
+
+## 0.14.1 · Experimental
+
+03・05・06で作図後に、既存の完了画面やレイアウト通知から今回保存したPDF・PNGを任意で開けます。自動起動はありません。複数図の選択、背景図失敗時の通常版、暫定図の注意表示に対応しました。計算や出力の種類は従来どおりです。
+
+Open a saved PDF or PNG from the existing completion window or layout notification in 03, 05 and 06. Select one of several figures, retain the standard map if a basemap export fails and keep the preview warning. No automatic file launch. Calculations and export formats are unchanged.
+
+## 0.14.0 · Experimental
+
+日時一体型の列指定・EL、面比較の高速化と工程表示、暫定断面の参考色分け、利用者指定の背景図を追加。
+Combined water timestamps and EL, faster grid processing and progress, optional preview shading and a separate basemap print.
+
+## 0.13.0 · Experimental
+
+CSV列の整数部ヒント、03から外周作図、地点別のコピーと復元。
+Column hints, boundary drawing in 03 and reversible single-site copies.
+
+## 0.12.4 · Experimental
+
+- Reflow long Python expressions, interface strings and XML fragments. Keep calculations, temperature handling, stored formats and QGIS entry points unchanged. Make test imports and fixture prerequisites explicit.
+- 長い式、画面文言、XMLのソース上の改行を整理しました。水温の扱い、計算式、保存形式、QGISの呼出し方法は従来どおりです。テスト用コードでは読み込む名前と試験の前提条件を明記しました。
+
+## 0.12.3 · Experimental
+
+- Imported observations keep source coordinate diagnostics. Accept the known device longitude spelling. Reject ambiguous time conversions, warn about cm/mm and handle blank first sheets. Parse each raw survey once and check the source again before committing.
+- Corrected profiles now mask heights marked for review or missing required clearance in present quality columns. Previously computed profiles may change when such rows contributed. Check affected profiles using the same lines and settings. No changes to correction formulas, TIN, IDW, grid thresholds or stored input files.
+- Check GeoPackage writes, roll back interrupted transactions and verify saved counts. Clarify optional correction and prevent duplicate GUI activation.
+- 生測深の経度見出し、欠測理由、時刻・単位、空シート、取込中の変更検知、保存エラー処理、未補正作図の案内と重複起動を修正。
+- 補正済み横断面では要確認または品質フラグ列の判定値が欠けた行を高さに使いません。該当行を含む断面は同一測線・同一条件で再確認してください。補正式、TIN、IDW、変動量閾値は変更していません。
+
+## 0.12.2 · Experimental
+
+- 03で生測深点から未補正の水深図を作成。地点選択は作図に反映されます。
+- Create explicitly uncorrected maps directly from raw area soundings.
+
+## 0.12.1 · Experimental
+
+- 01「生測点にズーム（地点選択）」で表示範囲を再選択。東西または南北に約500 mを超える空白帯がある場合に候補を表示。解析範囲は変わりません。
+- Choose the view again under 01 for separate locations. Gaps above about 500 m along either axis prompt a choice. Analysis uses the full survey.
+
+- 列割当からの測深登録にも生測点範囲へのズームを追加。水位のみ・有効座標なしの場合は移動しません。
+- Restore optional zoom on mapped soundings with valid positions.
+
+## 0.12.0 · Experimental
+
+- 01で測深CSV・ZIPと水位XLSXの列割当を追加。空欄、片側欠測、範囲外の座標は有効な時刻・水深と切り分けます。4列測深、UNIX秒、時差、時刻の著しい丸めを扱います。
+- 02で補正後の時刻・選択点による除外と別版復元、03で補正水深TIN・等水深線とA4図を追加。未測域、鉛直基準と格子解像度を利用者が確認してください。
+- 旧補正方式を別々に維持。座標が全滅した調査では有効な水深・水位範囲内の時刻を基準選定の候補にできます。音速補正指定時に有効な水温がある位置欠測行も処理し、水温が不足した場合は停止します。入力時差の反映や欠測処理で時刻と集計が変わる場合があります。
+- 感度分析の格子超過時は該当する追加条件を記録して省略。主条件の上限は維持。測量番号の検査、キャッシュ、測線出力、フォント設定とメモリ不足の通知を改善。
+- Column mapping, missing-coordinate handling, local times, filtered snapshots and single-survey depth maps with optional printed figures. Positionless observations can affect time-series results and acoustic correction. The two correction algorithms remain distinct. Surface sensitivity skips and records oversized optional grids. Main grid limits and the user-defined change threshold remain in place.
+- Linux QGIS 3.40.6 offscreen testing only. Windows, macOS and QGIS 4 require interactive verification. Same plugin ID as 0.11.0.
+
 ## 0.11.0 · Experimental
 
 - New name and separate package identifier. Settings, project properties and output names use the BathyAssist namespace. No automatic migration. Numerical methods unchanged.

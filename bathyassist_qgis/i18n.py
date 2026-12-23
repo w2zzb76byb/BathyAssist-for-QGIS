@@ -65,3 +65,8 @@ def stored_status(text):
         if text in (key, EN[key]):
             return tr(key)
     return text
+
+
+def bi(ja, en):
+    """Paired labels for import, review and cartography."""
+    return ja if LANGUAGE == "ja" else en

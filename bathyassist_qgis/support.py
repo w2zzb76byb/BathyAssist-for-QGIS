@@ -11,6 +11,8 @@ from qgis.PyQt.QtWidgets import QMessageBox
 def record(error):
     if isinstance(error, ImportError):
         code = "RX01"
+    elif isinstance(error, MemoryError):
+        code = "RX04"
     elif isinstance(error, OSError):
         code = "RX02"
     elif isinstance(error, ValueError):
@@ -21,7 +23,7 @@ def record(error):
     if system not in ("Linux", "Windows", "Darwin"):
         system = "Other"
     return (
-        f"{code} BathyAssist 0.11.0 OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
+        f"{code} BathyAssist 0.15.3 OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
         f" Qt={QT_VERSION_STR}"
         f" Python={sys.version_info.major}.{sys.version_info.minor}"
     )
@@ -30,7 +32,12 @@ def record(error):
 def warn(parent, error):
     line = record(error)
     QgsMessageLog.logMessage(line, "BathyAssist", Qgis.MessageLevel.Warning)
+    from .i18n import bi
     hints = {
+        "RX04": bi(
+            "メモリ不足。対象範囲を狭めるか、格子間隔を広げてください。",
+            "Out of memory. Reduce the extent or increase cell spacing.",
+        ),
         "RX01": _t(
             "QGIS付属環境の NumPy、SciPy、Matplotlib、GDAL/OGR、PROJ"
             " を確認してください。"

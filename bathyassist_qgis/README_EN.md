@@ -1,8 +1,34 @@
-# BathyAssist for QGIS 0.11.0
+# BathyAssist for QGIS 0.15.3
 
-> **0.11.0 · Experimental** — Separate plugin ID. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+**0.15.3**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
+
+Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
+
+> **0.15.3 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
-> **独立した実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+> **0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+
+## Which map in 03?
+
+- Choose depth for distance down from the water surface. Raw soundings use the observed water surface. Corrected soundings use the reference surface.
+- Choose bed elevation for the height of the bed. Use one corrected area survey with water surface elevations. A reference surface at 10 m and corrected depth of 2 m give a bed elevation of 8 m. Add contours in 06 by selecting bed elevation and enabling contours.
+- For changes, supply two corrected surveys directly in 04. Check the vertical datum and common support.
+
+### Multi-day times and the support panel
+
+- In Survey time display, enable Always show times in layer names and select OK. Both endpoints of multi-day records include the date. Check for gaps separately. Custom names are preserved. Continue registering one day per sounding survey for comparisons.
+- In four-panel basemap copies, the lower-right panel shows the map outside the perimeter and inside exclusions. Grey means neither survey supports the cell within the domain. Standard copies retain white outside. Generate a new map in 06 to update previously exported figures.
+
+### Reading the scale and starting another task
+
+- In new four-panel layouts from 06, the bottom-right scale applies to all four maps on that page. The basemap copy has a wider view and its own scale. The bar follows the top-left baseline map. Recheck all four scales after manually editing a layout.
+- If a task is running, wait for it to finish and retry the action. Blocked requests are not queued. The cancel command remains available.
+
+## Optional basemap in 06
+
+Add a georeferenced raster to QGIS. Select “Also save with basemap” on the four-panel form, then choose the raster, opacity and credit. For derived maps, enable four panels first. Check reuse terms. Existing online layers may make requests when rendered. The default is off.
+
+Standard files are saved first. Additional PNG and PDF copies ending in _basemap use the same centre across all four panels, with the width and height of the view enlarged by 20% for context. Results and analysis extent stay unchanged. Choose a version from the notification. Check the credit and coverage in the exported files.
 
 
 Author: Ryuna Abe  
@@ -14,14 +40,25 @@ Development assistance: ChatGPT (OpenAI)
 
 BathyAssist compares repeated sonar surveys. It corrects depths using recorded water levels, samples bed surfaces along fixed transects and estimates changes on shared, supported cells. Check positioning, vertical datum, datum evidence and coverage before reporting a result.
 
+## Area maps from 01 to 03, with optional correction in 02
+
+1. Choose **01 → Import with column mapping** for CSV, ZIP or water XLSX. Confirm the first row, columns A–Z, units and UTC offset. For a ZIP, include one bathymetry.csv or depth_map_data.csv. The mapping dialog accepts UTF-8 and CP932 CSV up to 64 MiB after decompression. The original and mapping are retained. For uncorrected soundings, skip to step 5. A device header spelled longtitude is recognized. Resolve ambiguous fields manually. Invalid coordinate reasons refer to the original import. Further correction uses blank cells for unusable coordinates. Check units when normalized timestamps are ambiguous or height headers mention cm or mm.
+2. For water workbooks select the worksheet, row interval, date column or starting date, time, stage and optional elevation. Heights share one unit. Check any date suggested from the sheet name. Only enable rollover for verified midnight crossings. An ambiguous timestamp needs the original export.
+3. In 02, turn sound speed correction off if temperature is unavailable. Missing or invalid positions retain usable time and depth in the full table. They have no geometry. With no valid locations there is no corrected map layer. Stage alone supplies no bed elevation.
+4. Use **02 → Review, exclude or restore points** to drag across a graph, refine inclusive local times or use an earlier map selection. Inspect red marks, enter a reason and save a copy. Undo with Ctrl+Z. Restore the previous snapshot from the filtered layer. This preserves the reference and recalculates coordinate counts. Recreate maps from the copy.
+5. Use **03 → Map raw or corrected depths** on an area survey. For raw points, choose the site if prompted. Positive depth_raw_m with valid coordinates includes water level changes. The zoom in 01 and the current selection do not limit processing. For corrected points, only valid, unflagged, in-range positive depth_ref_m values contribute. Coincident WGS84 coordinates use the median. A linear TIN in local orthographic metres uses a default maximum edge of 10 m, nearest distance of 5 m and a 4 million cell limit. Review those limits for each site. Cell spacing and contour interval both start at 0.10 m. Check banks and gaps with an outline and holes. Cell centres determine coverage.
+6. Save the QGIS project to retain styles and the optional A4 layout. Each new map folder contains depth_m.tif, optional isobaths.gpkg, depth_map.json and optional print/depth.pdf and print/depth.png. Compare bed changes in 04 only after checking the vertical reference and shared coverage.
+
 ## First run
 
 Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. BathyAssist does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.11.0.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.15.3.zip** without unpacking it. A separate QGIS profile can keep an older version available.
 2. Restart QGIS. Open **BathyAssist → About BathyAssist**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
+
+For 05 profiles, corrected inputs now omit heights marked for review or missing clearance in a supplied quality flag column. Time, geometry and original files are preserved. If affected, recompute old profiles using the same lines and settings before reporting cross-sectional changes. Previous outputs are never rewritten automatically.
 
 ## Reading water workbooks
 
@@ -33,9 +70,9 @@ The limits are 4,096 ZIP entries, 64 MiB per XML part and 128 MiB total across t
 
 | Menu | Action and checks |
 | --- | --- |
-| 01 Import data | Import one headerless WGS84 CSV per survey, with latitude, longitude, depth in m, temperature in °C and Unix milliseconds in that order. Choose area or transect survey. Change any file before importing. Closing the dialog cancels it. |
+| 01 Import data | Use one WGS84 CSV per survey with latitude, longitude, depth in m, optional temperature in °C and Unix seconds or milliseconds. Map fields when in doubt. Choose area or transect survey. Change any file before importing. Closing the dialog cancels it. |
 | 02 Water-level correction | Supply an XLSX file with date, time, water level and optional water surface elevation in columns A–D of the first sheet. A combined timestamp in C and elevation in D is also supported. Verify the UTC offset for the survey. The initial offset is +09:00. Use linear interpolation or previous observations. No extrapolation outside coverage. Without a workbook this step formats timestamps only. |
-| 03 Build bed surface | Inspect a single date if useful. Use area surveys for surfaces. |
+| 03 Build bed surface | Choose the depth map or bed surface for a single area survey. Stage alone allows a depth map. |
 | 04 Analyse bed change | Choose the earlier baseline and later target. Use two corrected point sets, or two compatible saved surfaces. Point selection does not filter the survey. With saved surfaces only the integration threshold, destination and display settings can change. Incompatible grids require the original corrected points. |
 | 05 Cross-sections | Draw lines or detect candidates from transect surveys. Inspect each line, direction and position. Confirm and name lines, then open Research profiles. |
 | 06 Create outputs | Change display settings, export maps, generate contours or review derived components. |
@@ -80,5 +117,22 @@ The machine-readable folders, schema keys, support codes and identifiers stay st
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
 
-### Survey times in 0.11.0
+### Survey times in 0.15.3
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
+
+### Working with sites
+
+Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
+
+### Working with 0.15.3
+
+- In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
+- In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
+- Area calculations show stage, approximate progress and elapsed time. Indexing may delay cancellation.
+- In 05 turn on preview shading with both dates visible. Datum offsets may mimic changes. Preview figures remain for review only, without area totals.
+
+### Open a saved figure
+
+- For A4 exports in 03, use **Open PDF**, **Open image (PNG)** or **Open output folder**. Select the standard or basemap copy when both are available. If only the basemap export fails, the standard copy remains available with a warning.
+- In 05 choose a saved section. Preview figures retain their datum warning and cannot be used for formal quantities. In 06 the section images are PNG only. Use the existing notification at the top of the layout to open a four-panel export.
+- A button opens one file in its default application. Close or press Esc to continue without opening anything. The layout notification also disappears on its own. If opening fails, check the displayed folder, file and default application.

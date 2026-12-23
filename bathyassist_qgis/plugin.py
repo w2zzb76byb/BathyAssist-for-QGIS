@@ -1,5 +1,6 @@
 from .i18n import tr as _t
 from .support import warn
+from .i18n import bi
 from pathlib import Path
 from qgis.PyQt.QtWidgets import QMessageBox, QFileDialog
 from qgis.PyQt.QtGui import QIcon, QAction
@@ -12,6 +13,8 @@ class Plugin:
         self.iface = iface
         self.actions = []
         self.job = None
+        self.running_item = None
+        self._busy_item = None
         self.drawing = None
         self.alive = False
         self.hidden = set()
@@ -21,6 +24,8 @@ class Plugin:
         self.zoom = True
 
     def initGui(self):
+        if self.alive:
+            return
         self.alive = True
         from qgis.PyQt.QtWidgets import QMenu
 
@@ -28,7 +33,21 @@ class Plugin:
             (
                 _t("01 データの取り込み"),
                 [
+                    (
+                        bi(
+                            "列を選んで取り込む（測深・水位）",
+                            "Import with column mapping",
+                        ),
+                        "mapping",
+                    ),
                     (_t("生測深点を追加"), "raw"),
+                    (
+                        bi(
+                            "生測点にズーム（地点選択）",
+                            "Zoom to raw survey locations",
+                        ),
+                        "site_zoom",
+                    ),
                     (_t("水位観測表を追加"), "water"),
                     (_t("補正済み全件CSV"), "import_points"),
                     (_t("既存の点を割当・取込"), "external"),
@@ -41,10 +60,29 @@ class Plugin:
                 [
                     (_t("生CSVと水位Excelを確認・補正"), "correct"),
                     (_t("高さ基準を後登録"), "datum"),
+                    (
+                        bi(
+                            "測点の確認・除外・復元",
+                            "Review, exclude or restore points",
+                        ),
+                        "review",
+                    ),
                     (_t("補正結果を確認"), "info"),
                 ],
             ),
-            (_t("03 河床地形の生成"), [(_t("単日河床面"), "single")]),
+            (
+                _t("03 水深図・河床標高図の作成"),
+                [
+                    (
+                        bi(
+                            "等水深線図の作成（水面からの深さ）",
+                            "Map raw or corrected depths",
+                        ),
+                        "isobaths",
+                    ),
+                    (_t("河床標高図の作成（1回分の調査）"), "single"),
+                ],
+            ),
             (
                 _t("04 面的河床変動解析"),
                 [
@@ -119,11 +157,15 @@ class Plugin:
 
     @property
     def directory(self):
-        return QgsProject.instance().readEntry("BathyAssist", "/workRoot", "")[0]
+        return QgsProject.instance().readEntry("BathyAssist", "/workRoot", "")[
+            0
+        ]
 
     @directory.setter
     def directory(self, value):
-        QgsProject.instance().writeEntry("BathyAssist", "/workRoot", str(value))
+        QgsProject.instance().writeEntry(
+            "BathyAssist", "/workRoot", str(value)
+        )
 
     def clear_notice(self):
         item = getattr(self, "notice", None)
@@ -134,7 +176,77 @@ class Plugin:
             except RuntimeError:
                 pass
 
+    def _clear_busy(self):
+        item, self._busy_item = self._busy_item, None
+        if item is not None:
+            try:
+                self.iface.messageBar().popWidget(item)
+            except (AttributeError, RuntimeError):
+                # The user or the message bar timer can dismiss it first.
+                pass
+
+    def _notify_busy(self):
+        """Leave the current task running. Do not queue another action."""
+        from qgis.core import Qgis
+
+        message = bi(
+            "BathyAssistで処理中です。完了後にもう一度操作してください。",
+            "A task is running. Try again when it finishes.",
+        )
+        self._clear_busy()
+        try:
+            bar = self.iface.messageBar()
+            item = bar.createMessage("BathyAssist", message)
+            bar.pushWidget(item, Qgis.MessageLevel.Info, 4)
+            self._busy_item = item
+        except (AttributeError, TypeError, RuntimeError):
+            QMessageBox.information(
+                self.iface.mainWindow(), "BathyAssist", message
+            )
+
+    def clear_progress(self):
+        self._clear_busy()
+        item = self.running_item
+        self.running_item = None
+        if item is not None:
+            try:
+                self.iface.messageBar().popWidget(item)
+            except RuntimeError:
+                # A dismissed message may already have been deleted by Qt.
+                pass
+
+    def show_progress(self, job, state):
+        """Only the GUI timer touches the message bar, never the worker."""
+        from time import monotonic
+        from qgis.gui import QgsMessageBar
+        from qgis.PyQt.QtCore import QTimer
+
+        if not hasattr(self.iface, "messageBar"):
+            return
+        bar = self.iface.messageBar()
+        if not isinstance(bar, QgsMessageBar):
+            return
+        started = monotonic()
+        item = bar.createMessage("BathyAssist", state[0])
+        timer = QTimer(item)
+
+        def update():
+            if self.job is not job or self.running_item is not item:
+                timer.stop()
+                return
+            minutes, seconds = divmod(int(monotonic()-started), 60)
+            stage = bi("中断中", "Cancelling") if job.isCanceled() else state[0]
+            item.setText(
+                f"{stage}   {job.progress():.0f}%   {minutes:02}:{seconds:02}"
+            )
+
+        timer.timeout.connect(update)
+        self.running_item = item
+        bar.pushWidget(item)
+        timer.start(400)
+
     def reset(self):
+        self.clear_progress()
         self.clear_notice()
         if getattr(self, "drawing", None):
             self.drawing.stop(False)
@@ -148,6 +260,8 @@ class Plugin:
         self.job = None
 
     def unload(self):
+        if not self.alive:
+            return
         if getattr(self, "editor", None):
             self.editor.close()
         self.alive = False
@@ -175,9 +289,9 @@ class Plugin:
             from .datum import dialog
 
             return dialog(self)
-        if mode in ("editor", "sections", "style") and (
-            self.drawing or self.job
-        ):
+        if mode in ("editor", "sections", "style") and self.job:
+            return self._notify_busy()
+        if mode in ("editor", "sections", "style") and self.drawing:
             raise ValueError(
                 _t("描画または処理を終えてから開始してください。")
             )
@@ -210,7 +324,7 @@ class Plugin:
                 self.iface.mainWindow(),
                 "BathyAssist for QGIS",
                 _t(
-                    "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\n"
+                    "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\n"
                     "Development assistance: ChatGPT (OpenAI)\n"
                     "Experimental |"
                     " 研究用・個別対応の保証なし\nQGIS {0}  ｜  Qt {1}  ｜ "
@@ -231,12 +345,31 @@ class Plugin:
                 _t("描画をEnterで確定するか Esc で取り消してください。")
             )
         if self.job:
-            raise ValueError(_t("解析実行中です。"))
-        try:
-            from . import analysis, lines, workflow, forms
-        except ImportError:
-            raise
+            return self._notify_busy()
+        from . import analysis, lines, workflow, forms
         win = self.iface.mainWindow()
+        if mode == "site_zoom":
+            from . import layers as binding, site_zoom
+            active = self.iface.activeLayer()
+            if binding.role(active) != "raw":
+                raise ValueError(
+                    bi(
+                        "生測深点レイヤを選んでください。",
+                        "Select a raw sounding layer.",
+                    )
+                )
+            if not binding.original(active)[1]["info"].get("gps"):
+                raise ValueError(bi("座標が有効な測点がありません。", "No valid locations."))
+            return site_zoom.zoom(self, active)
+        if mode == "mapping":
+            from .mapping_ui import dialog
+            return dialog(self)
+        if mode == "review":
+            from .review import dialog
+            return dialog(self)
+        if mode == "isobaths":
+            from .depth_ui import dialog
+            return dialog(self)
         layer = self.iface.activeLayer()
         if mode in (
             "diagnose",
@@ -414,10 +547,15 @@ class Plugin:
         )
 
     def start(self, work, done):
+        # A second dialog may have opened before the first task started.
+        if self.job is not None:
+            return self._notify_busy()
+
         def finish(error, result=None):
             if self.job is not job:
                 return
             self.job = None
+            self.clear_progress()
             if not self.alive or not job or job.isCanceled():
                 return
             try:
@@ -430,6 +568,12 @@ class Plugin:
         job = self.job = QgsTask.fromFunction(
             "BathyAssist", work, on_finished=finish
         )
+        if isinstance(getattr(work, "stage", None), list):
+            try:
+                self.show_progress(job, work.stage)
+            except (AttributeError, TypeError, RuntimeError):
+                # Keep native task progress when no GUI bar is available.
+                self.clear_progress()
         QgsApplication.taskManager().addTask(self.job)
 
     def add_lines(self, bundle):

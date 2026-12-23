@@ -12,7 +12,7 @@ import numpy as np
 from scipy.ndimage import label
 from osgeo import gdal, ogr, osr
 from .engine import surface as sf, core
-from . import workflow as w
+from . import workflow as w, analysis
 
 
 def components(z, shape):
@@ -144,7 +144,9 @@ def raster(path, array, gt, s, integer=False):
     return ds.GetSpatialRef().Clone()
 
 
-def contours(path, x, y, z, s, meta, step, base, kind, tag):
+def contours(
+    path, x, y, z, s, meta, step, base, kind, tag, cancel=lambda: False
+):
     import contourpy
 
     if not math.isfinite(step) or not math.isfinite(base) or step <= 0:
@@ -173,18 +175,16 @@ def contours(path, x, y, z, s, meta, step, base, kind, tag):
                 r.AddPoint_2D(a, b)
             r.CloseRings()
             poly.AddGeometry(r)
-    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
-    layer = ds.CreateLayer("contours", s, ogr.wkbLineString)
-    for name, t in [
+    fields = [
         ("value_m", ogr.OFTReal),
         ("kind", ogr.OFTString),
         ("survey", ogr.OFTString),
         ("major", ogr.OFTInteger),
-    ]:
-        layer.CreateField(ogr.FieldDefn(name, t))
-    layer.StartTransaction()
+    ]
+    count = 0
 
     def add(g):
+        nonlocal count
         if g is None:
             raise IOError(_t("等値線クリップ失敗"))
         if g.GetGeometryCount():
@@ -197,18 +197,22 @@ def contours(path, x, y, z, s, meta, step, base, kind, tag):
                 f.SetField(i, v)
             if layer.CreateFeature(f):
                 raise IOError(_t("等値線の保存失敗"))
+            count += 1
 
-    for k in range(math.ceil(low), math.floor(high) + 1):
-        level = float(base + k * step)
-        for points in gen.lines(level):
-            g = ogr.Geometry(ogr.wkbLineString)
-            for a, b in points:
-                g.AddPoint_2D(a, b)
-            add(g.Intersection(poly) if poly else g)
-    if layer.CommitTransaction():
+    with analysis._gpkg_writer(
+        path, "contours", s, ogr.wkbLineString, fields
+    ) as layer:
+        for k in range(math.ceil(low), math.floor(high) + 1):
+            if cancel():
+                raise ValueError(_t("中断"))
+            level = float(base + k * step)
+            for points in gen.lines(level):
+                g = ogr.Geometry(ogr.wkbLineString)
+                for a, b in points:
+                    g.AddPoint_2D(a, b)
+                add(g.Intersection(poly) if poly else g)
+    if analysis._saved_count(path) != count:
         raise IOError(_t("等値線の確定失敗"))
-    count = layer.GetFeatureCount()
-    layer = ds = None
     return count
 
 

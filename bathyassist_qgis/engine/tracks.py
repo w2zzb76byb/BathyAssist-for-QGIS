@@ -404,13 +404,60 @@ def interval_mask(a, b, intervals):
     return out
 
 
-def export_tracks(project, index, folder):
-    from .project import write_json, write_csv
-    from .plots import track_figure
-    from matplotlib import pyplot as plt
+def _stem(value):
+    import hashlib
+    import re
+    value = str(value)
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "_", value)[:50]
+    return (
+        "id_" + plain + "_" + hashlib.sha256(value.encode()).hexdigest()[:12]
+    )
 
-    folder = folder / "track_diagnostics"
-    folder.mkdir(exist_ok=True)
+
+def export_tracks(project, index, folder):
+    (
+        "Legacy API. "
+        "Stage a complete report without loading a plotting backend."
+    )
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from ..i18n import bi
+    folder = Path(folder)
+    dest = folder / "track_diagnostics"
+    if dest.exists() or dest.is_symlink():
+        raise ValueError(
+            bi(
+                "測線診断の保存先が既に存在します。",
+                "Track diagnostics already exist.",
+            )
+        )
+    with TemporaryDirectory(dir=folder) as stage:
+        tmp = Path(stage) / "track_diagnostics"
+        tmp.mkdir()
+        _write_tracks(project, index, tmp)
+        tmp.rename(dest)
+    return dest
+
+
+def _write_tracks(project, index, folder):
+    import csv
+    import json
+    from .plots import track_figure
+
+    def write_json(path, doc):
+        path.write_text(
+            json.dumps(
+                doc, ensure_ascii=False, indent=2, default=lambda v: v.tolist()
+            ),
+            encoding="utf8",
+        )
+
+    def write_csv(path, fields, rows):
+        with path.open("x", encoding="utf-8-sig", newline="") as f:
+            out = csv.writer(f)
+            out.writerow(fields)
+            out.writerows(rows)
+
     a = project.track_analysis(index)
     write_json(
         folder / "track_report.json",
@@ -470,7 +517,7 @@ def export_tracks(project, index, folder):
             "pass_conflicts",
         ]
         write_csv(
-            folder / f"{sec.id}_sensitivity.csv",
+            folder / f"{_stem(sec.id)}_sensitivity.csv",
             fields,
             ([r.get(f) for f in fields] for r in sensitivity),
         )
@@ -478,7 +525,7 @@ def export_tracks(project, index, folder):
             project, index, sec, a
         ):
             write_csv(
-                folder / f"{p['id']}_observations.csv",
+                folder / f"{_stem(p['id'])}_observations.csv",
                 [
                     "source_row",
                     "s_projected_m",
@@ -499,10 +546,10 @@ def export_tracks(project, index, folder):
                 "q75_m",
             ]
             write_csv(
-                folder / f"{p['id']}_bins.csv",
+                folder / f"{_stem(p['id'])}_bins.csv",
                 fields,
                 ([r.get(f) for f in fields] for r in stats),
             )
         fig = track_figure(project, index, sec, a, sensitivity)
-        fig.savefig(folder / f"{sec.id}_track.png", dpi=130)
-        plt.close(fig)
+        fig.savefig(folder / f"{_stem(sec.id)}_track.png", dpi=130)
+        fig.clear()

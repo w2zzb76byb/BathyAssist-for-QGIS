@@ -2,7 +2,9 @@ from ..i18n import tr as _t, LANGUAGE
 from .display import calibrate, HEIGHT_MODES
 import numpy as np
 from matplotlib.figure import Figure
-from matplotlib import font_manager, rcParams
+from matplotlib import font_manager, rcParams, rc_context
+from threading import RLock
+from functools import wraps
 from .core import connected_runs, simplify_profile
 from .display import (
     apply_axes,
@@ -11,6 +13,8 @@ from .display import (
     clipping_note,
     scale_label,
 )
+
+_plot_lock = RLock()
 
 
 def configure_fonts():
@@ -21,6 +25,9 @@ def configure_fonts():
         "Noto Sans CJK JP",
         "IPAexGothic",
         "MS Gothic",
+        "Hiragino Sans",
+        "Hiragino Kaku Gothic ProN",
+        "Osaka",
     ]:
         if family in available:
             rcParams["font.family"] = family
@@ -36,8 +43,17 @@ def configure_fonts():
     )
 
 
+def local_style(fn):
+    @wraps(fn)
+    def draw(*args, **kwargs):
+        with _plot_lock, rc_context():
+            configure_fonts()
+            return fn(*args, **kwargs)
+    return draw
+
+
+@local_style
 def section_figure(project, p, other=None):
-    configure_fonts()
     cfg = project.display
     fig = Figure(figsize=(cfg.width_in, cfg.height_in))
     ax = fig.add_subplot()
@@ -456,4 +472,28 @@ def section_figure(project, p, other=None):
             ),
             fontsize=8,
         )
+    return fig
+
+
+@local_style
+def track_figure(project, index, section, analysis, sensitivity):
+    """Accepted vs rejected samples in projected station/offset space."""
+    from ..i18n import bi
+    fig = Figure(figsize=(9, 5), constrained_layout=True)
+    upper, lower = fig.subplots(2, 1)
+    k = analysis["section_ids"].index(section.id)
+    selected = analysis["assignment"] == k
+    for ok, color, label in [(False, "#b76244", bi("除外", "Rejected")),
+                             (True, "#146783", bi("採用", "Accepted"))]:
+        pick = selected & (analysis["accepted"] == ok)
+        upper.scatter(analysis["s"][pick, k], analysis["off"][pick, k],
+                      color=color, label=label, s=6)
+    upper.set_title(str(section.id), parse_math=False)
+    upper.legend()
+    upper.set_xlabel(bi("測線距離 (m)", "Station (m)"))
+    upper.set_ylabel(bi("横ずれ (m)", "Offset (m)"))
+    lower.plot([r["band_half_m"] for r in sensitivity],
+               [r["coverage_m"] for r in sensitivity], "o-", color="#146783")
+    lower.set_xlabel(bi("抽出半幅 (m)", "Band half width (m)"))
+    lower.set_ylabel(bi("被覆長 (m)", "Coverage (m)"))
     return fig

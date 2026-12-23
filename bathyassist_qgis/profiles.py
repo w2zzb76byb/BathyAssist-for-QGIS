@@ -1,6 +1,6 @@
 """Fixed-section analysis using the desktop engine and its plotting code."""
 
-from .i18n import tr as _t
+from .i18n import tr as _t, bi
 import re
 import datetime
 import json
@@ -84,7 +84,9 @@ def calculate(
     inside=False,
     stage="confirmed",
     approve=None,
+    zone="+09:00",
 ):
+    from .engine.correction19 import parse_timezone
     cfg.validate()
     if (
         any(sec.length / cfg.bin_m > 100000 for sec in sections)
@@ -102,7 +104,7 @@ def calculate(
         surveys = []
         results = []
         for path, date in zip(paths, dates):
-            s = core.load_survey(path, mode)
+            s = core.load_survey(path, mode, tz=parse_timezone(zone)[0])
             s.allow_zero = allow
             s.datum = datum
             s.date = date
@@ -217,7 +219,7 @@ def calculate(
         downstream=None,
         results=results,
         changes=changes,
-        display=display.DisplaySettings(),
+        display=display.DisplaySettings(show_change_fill=stage == "confirmed"),
         context=dict(
             region=region,
             stage=stage,
@@ -228,6 +230,7 @@ def calculate(
     )
 
 
+@plots.local_style
 def figure(project, i):
     from matplotlib import rc_context
 
@@ -240,8 +243,6 @@ def figure(project, i):
         if not cfg.show_comparison:
             raise ValueError(_t("比較元または比較先を表示してください。"))
         a, b = b, None
-    if tentative:
-        cfg.show_change_fill = False
     if cfg.show_comparison and b:
         if project.changes[i]["status"] == "blocked":
             raise ValueError(
@@ -282,7 +283,14 @@ def figure(project, i):
             fig.text(
                 0.5,
                 0.306,
-                _t("暫定比較 ／ 高さ基準未確認 ／ 正式な断面積算定不可"),
+                (
+                    bi(
+                        "暫定比較 ／ 基準差による見かけの変動を含む可能性あり ／ 積算不可",
+                        "Preview. Datum offsets may mimic change. No areas.",
+                    )
+                    if cfg.show_change_fill and b and cfg.show_comparison
+                    else _t("暫定比較 ／ 高さ基準未確認 ／ 正式な断面積算定不可")
+                ),
                 ha="center",
                 color="#ac3611",
                 weight="bold",
@@ -342,6 +350,15 @@ def file_key(project, i, sec):
     return key
 
 
+def _figure_stem(project, i, sec):
+    key = file_key(project, i, sec)
+    if project.context.get("stage") == "preview":
+        return _t(
+            "PREVIEW_{0}_暫定比較_高さ基準未確認_正式な断面積算定不可"
+        ).format(key)
+    return key
+
+
 def reference(project, folder, ids):
     if project.context["stage"] != "preview":
         raise ValueError(_t("暫定比較のみです。"))
@@ -354,9 +371,7 @@ def reference(project, folder, ids):
         records = []
         for i, sec in subset(project, ids):
             fig = figure(project, i)
-            name = _t(
-                "PREVIEW_{0}_暫定比較_高さ基準未確認_正式な断面積算定不可"
-            ).format(file_key(project, i, sec))
+            name = _figure_stem(project, i, sec)
             records.append(dict(id=sec.id, file=name))
             for ext in ["png", "pdf"]:
                 fig.savefig(out / (name + "." + ext), dpi=project.display.dpi)
@@ -388,7 +403,7 @@ def export(project, folder, ids=None):
         out = Path(tmp) / "result"
         out.mkdir()
         audit = dict(
-            version="0.11.0",
+            version="0.15.3",
             context=project.context,
             origin=project.origin,
             outer=project.outer,
@@ -400,7 +415,7 @@ def export(project, folder, ids=None):
         for i, sec in subset(
             project, range(len(project.sections)) if ids is None else ids
         ):
-            name = file_key(project, i, sec)
+            name = _figure_stem(project, i, sec)
             data = dict(
                 file=name,
                 section=asdict(sec),
@@ -772,6 +787,7 @@ def dialog(plugin):
         ):
             return
         datum, zone, allow, inside = meta[0]
+        from .engine.correction19 import parse_timezone
         if stage == "preview":
             datum = ""
         dates = [m["surveys"][j]["date"] for _, (_, m, j) in datasets]
@@ -788,7 +804,11 @@ def dialog(plugin):
                     for x in origin.text().split(",")
                 ]
                 if origin.text().strip()
-                else core.default_origin(core.load_survey(paths[-1], mode))
+                else core.default_origin(
+                    core.load_survey(
+                        paths[-1], mode, tz=parse_timezone(zone)[0]
+                    )
+                )
             )
         if len(org) != 2 or not (abs(org[0]) <= 90 and abs(org[1]) <= 180):
             raise ValueError(_t("原点の緯度経度を確認してください。"))
@@ -857,6 +877,7 @@ def dialog(plugin):
             inside,
             stage,
             approve,
+            zone=zone,
         )
         pr.context.update(
             survey_times=[m["surveys"][j] for _, (_, m, j) in datasets],
@@ -887,11 +908,12 @@ def dialog(plugin):
             index.setProperty("source", line.currentData())
         finally:
             index.blockSignals(False)
+        flags["show_change_fill"].setText(
+            bi("堆積・侵食（参考表示）", "Deposition/erosion (preview)")
+            if stage == "preview" else _t("堆積・侵食")
+        )
         for key in ("show_comparison", "show_target", "show_change_fill"):
-            flags[key].setEnabled(
-                stage != "single"
-                and (key != "show_change_fill" or stage == "confirmed")
-            )
+            flags[key].setEnabled(stage != "single")
             flags[key].setChecked(
                 key == "show_target"
                 or stage == "confirmed"
@@ -956,7 +978,7 @@ def dialog(plugin):
         )
         both = pr.display.show_comparison and pr.display.show_target
         flags["show_change_fill"].setEnabled(
-            both and pr.context["stage"] == "confirmed"
+            both and pr.context["stage"] in ("preview", "confirmed")
         )
         if not both:
             pr.display.show_change_fill = False
@@ -1032,19 +1054,25 @@ def dialog(plugin):
                     raise ValueError(_t("入力変更後は再計算してください。"))
             path = QFileDialog.getExistingDirectory(d, _t("断面の保存先"))
             if path:
+                from . import outputs
                 from .workflow import validate
 
                 validate(path)
-                QMessageBox.information(
+                preview = pr.context["stage"] == "preview"
+                dest = (reference if preview else export)(pr, path, ids)
+                figures = [
+                    (
+                        bi("測線", "Line") + f" {sec.id}   (XS{j+1:03})",
+                        _figure_stem(pr, j, sec),
+                    )
+                    for j, sec in subset(pr, ids)
+                ]
+                outputs.saved(
                     d,
-                    _t("保存完了"),
-                    str(
-                        (
-                            reference
-                            if pr.context["stage"] == "preview"
-                            else export
-                        )(pr, path, ids)
-                    ),
+                    bi("暫定比較の参考図を保存しました", "Preview plots saved")
+                    if preview else bi("断面図を保存しました", "Sections saved"),
+                    dest, figures,
+                    warning=_t("高さ基準未確認・積算禁止") if preview else "",
                 )
 
     def swap():

@@ -1,5 +1,7 @@
+from math import floor, log10, isclose, isfinite
+
 from . import survey_time as st
-from .i18n import tr as _t, stored_status
+from .i18n import bi, tr as _t, stored_status
 from qgis.core import (
     QgsProject,
     QgsVectorLayer,
@@ -10,6 +12,8 @@ from qgis.core import (
     QgsRendererCategory,
     QgsPrintLayout,
     QgsLayoutItemMap,
+    QgsLayoutItemScaleBar,
+    Qgis,
     QgsLayoutItemLabel,
     QgsTextFormat,
     QgsLayoutPoint,
@@ -18,6 +22,7 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
 )
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor, QFont
 from .support_classes import CLASSES
 from .boundary_audit import _shown
@@ -100,6 +105,82 @@ def label(layout, x, y, w, h, text, size=9, bg=None, bold=False):
     return item
 
 
+def _scale_steps(metres_per_mm):
+    """Try readable metric intervals near 47 mm of printed length."""
+    target = 47 * metres_per_mm
+    order = floor(log10(target))
+    choices = [
+        (count, value * 10 ** exponent)
+        for exponent in (order - 2, order - 1, order)
+        for value in (1, 2, 2.5, 5)
+        for count in (2, 3, 4)
+    ]
+    return sorted(choices, key=lambda p: (abs(p[0] * p[1] - target), p[0]))
+
+
+def common_scale(layout, frames):
+    """Link to the baseline map even when cloning reverses item order."""
+    first = layout.itemById("four-map-0")
+    if (
+        len(frames) != 4 or first is None or first not in frames
+        or len({m.id() for m in frames}) != 4
+        or not first.crs().isValid()
+        or first.crs().mapUnits() != Qgis.DistanceUnit.Meters
+        or not isfinite(first.scale()) or first.scale() <= 0
+        or any(
+            m.crs() != first.crs()
+            or not isclose(m.scale(), first.scale(), rel_tol=1e-8)
+            for m in frames
+        )
+    ):
+        raise ValueError(bi(
+            "4図の座標系と縮尺を確認してください。",
+            "Check the coordinate system and scale of all four maps.",
+        ))
+    for key in ("four-scale", "four-scale-title"):
+        old = layout.itemById(key)
+        if old is not None:
+            layout.removeLayoutItem(old)
+
+    bar = QgsLayoutItemScaleBar(layout)
+    layout.addLayoutItem(bar)
+    bar.setId("four-scale")
+    bar.setStyle("Single Box")
+    bar.setLinkedMap(first)
+    bar.setUnits(Qgis.DistanceUnit.Meters)
+    bar.setUnitLabel("m")
+    bar.setMapUnitsPerScaleBarUnit(1)
+    bar.setNumberOfSegmentsLeft(0)
+    bar.setHeight(2.4)
+    bar.setBoxContentSpace(.15)
+    bar.setLabelBarSpace(.5)
+    fmt = QgsTextFormat()
+    fmt.setFont(QFont("Noto Sans CJK JP", 9))
+    fmt.setSize(9)
+    bar.setTextFormat(fmt)
+    # Fit the native item including labels above the basemap footer.
+    if bar.minimumSize().height() > 8.4:
+        fmt.setSize(8)
+        bar.setTextFormat(fmt)
+    ratio = first.extent().width() / first.sizeWithUnits().width()
+    for count, segment in _scale_steps(ratio):
+        bar.setNumberOfSegments(count)
+        bar.setUnitsPerSegment(segment)
+        if bar.minimumSize().width() <= 64:
+            break
+    bar.attemptResize(bar.minimumSize())
+    width = bar.sizeWithUnits().width()
+    bar.attemptMove(QgsLayoutPoint(288 - width, 188.5))
+    title = label(
+        layout, 288 - width, 184, width, 4.5,
+        bi("縮尺（4図共通）", "Scale for all four maps"), 8, bold=True,
+    )
+    title.setId("four-scale-title")
+    title.setHAlign(Qt.AlignmentFlag.AlignHCenter)
+    title.setVAlign(Qt.AlignmentFlag.AlignVCenter)
+    return bar
+
+
 def render(
     folder,
     meta,
@@ -135,7 +216,8 @@ def render(
             number += 1
             name = f"{base} ({number})"
     limit = meta["limit"] or 0
-    specs = [("before_m", _t("比較元  ") + dates[0], meta["range"], BED)]
+    title = _t("比較元  ") if len(dates) == 2 else _t("河床標高 (m) ")
+    specs = [("before_m", title + dates[0], meta["range"], BED)]
     if len(dates) == 2:
         specs.extend(
             [
@@ -215,6 +297,7 @@ def render(
             layers[0].crs(), crs, project
         ).transformBoundingBox(layers[0].extent())
         extent.scale(1.035)
+        frames = []
         for i, (layer, (_, title, rng, colors)) in enumerate(
             zip(layers, specs)
         ):
@@ -223,6 +306,8 @@ def render(
             label(layout, x, y, 137, 6, title, 10, bold=True)
             m = QgsLayoutItemMap(layout)
             layout.addLayoutItem(m)
+            frames.append(m)
+            m.setId("four-support" if i == 3 else f"four-map-{i}")
             m.attemptMove(QgsLayoutPoint(x, y + 7))
             m.attemptResize(QgsLayoutSize(137, 65))
             m.setCrs(crs)
@@ -306,7 +391,8 @@ def render(
                     swatch = label(layout, x + 27 * j, y + 75, 5, 4, "", bg=c)
                     if j == 0:
                         swatch.setFrameEnabled(True)
-                    label(
+                        swatch.setId("four-outside-swatch")
+                    caption = label(
                         layout,
                         x + 27 * j + 6,
                         y + 73,
@@ -315,6 +401,9 @@ def render(
                         SUP_LABEL[j],
                         8,
                     )
+                    if j == 0:
+                        caption.setId("four-outside-caption")
+        common_scale(layout, frames)
         desc = (
             _t("比較不能（共通支持なし）")
             if summary["net_m3"] is None
@@ -327,12 +416,12 @@ def render(
                 ]
             )
         )
-        label(
+        totals = label(
             layout,
             8,
             189,
-            284,
-            9,
+            214,
+            7.5,
             desc
             + _t("    共通支持 {0} m²").format(
                 format(summary["common_m2"], ".3f")
@@ -340,6 +429,13 @@ def render(
             11,
             bold=True,
         )
+        totals.setId("four-summary")
+        for size in (10, 9, 8, 7):
+            if totals.sizeForText().width() <= 213:
+                break
+            fmt = totals.textFormat()
+            fmt.setSize(size)
+            totals.setTextFormat(fmt)
         audit = meta.get("boundary_audit", {})
         desc = (
             _t("北が上 ｜ ")
@@ -358,7 +454,7 @@ def render(
                 if audit.get("edge_policy") == "ccw"
                 else _t(" ｜ 従来判定")
             )
-        label(layout, 8, 199, 284, 7, desc, 8)
+        label(layout, 8, 199, 284, 7, desc, 8).setId("four-notes")
         exporter = QgsLayoutExporter(layout)
         ok = QgsLayoutExporter.ExportResult.Success
         pdf = exporter.PdfExportSettings()
@@ -387,6 +483,7 @@ def profile_charts(folder, meta, source=None):
     from qgis.PyQt.QtGui import QImage, QPainter, QPen
     from qgis.PyQt.QtCore import QPointF, Qt
 
+    labels = []
     with (source or folder / "sections.csv").open(
         encoding="utf-8-sig"
     ) as stream:
@@ -471,3 +568,5 @@ def profile_charts(folder, meta, source=None):
             painter.end()
             if not image.save(str(folder / f"profile_{index:03}.png")):
                 raise IOError(_t("横断図の保存に失敗しました。"))
+            labels.append(uid)
+    return labels

@@ -50,6 +50,11 @@ def combo(kind, preferred=None):
         ):
             continue
         role = L.role(map_layer)
+        if role == "raw":
+            from .site_zoom import paused
+
+            if paused(map_layer):
+                continue
         if kind == "external":
             ok = (
                 not role
@@ -76,9 +81,9 @@ def combo(kind, preferred=None):
                     label = date + " " + label
                 status = map_layer.customProperty("bathyassist/reference", "")
                 kind_label = _t("保存面") if role == "bed" else _t("測点")
-                datum = map_layer.customProperty("bathyassist/datum", "") or _t(
-                    "基準名は詳細で確認"
-                )
+                datum = map_layer.customProperty(
+                    "bathyassist/datum", ""
+                ) or _t("基準名は詳細で確認")
                 if status not in (
                     _t("基準名未登録"),
                     _t("基準名登録済・根拠未確認"),
@@ -151,7 +156,7 @@ def table(text):
     return t
 
 
-def ask(win, title, text, question=False):
+def ask(win, title, text, question=False, *, confirm=None):
     d = QDialog(win)
     d.resize(660, 480)
     d.setWindowTitle(title)
@@ -160,7 +165,7 @@ def ask(win, title, text, question=False):
     v.addWidget(b)
     for title, action in (
         [
-            (_t("内容・単位・測量方式・比較順を確認して実行"), d.accept),
+            (confirm or _t("内容・単位・測量方式・比較順を確認して実行"), d.accept),
             (_t("修正に戻る"), d.reject),
         ]
         if question
@@ -187,6 +192,20 @@ def details(s):
             s["usable"], n
         ),
     ]
+    from .i18n import bi
+    if not s.get("gps"):
+        rows.append(bi("位置なし。時系列のみ利用できます。", "No positions. Time series only."))
+    if s.get("coordinate_issues"):
+        reasons = {"partial": "片側欠測", "invalid": "数値不正", "missing": "両方欠測",
+                   "range": "範囲外", "zero_pair": "原点欠測"}
+        rows.append(
+            bi("座標内訳", "Coordinate issues")
+            + " | "
+            + "  ".join(
+                f"{bi(reasons.get(k, k), k)} {v}"
+                for k, v in s["coordinate_issues"].items()
+            )
+        )
     if s.get("categories"):
         rows.append(
             _t("主区分｜")
@@ -219,6 +238,9 @@ def details(s):
 
 
 def report(m):
+    from .i18n import bi
+
+    single = bool(m.get("area")) and len(m["surveys"]) == 1
     method = {
         "linear": _t("線形補間"),
         "previous": _t("直前観測値"),
@@ -234,9 +256,23 @@ def report(m):
             L.datum_status(m),
         ),
     ]
+    if m.get("review"):
+        r = m["review"]
+        parts.append(
+            bi("除外行数｜", "Excluded | ")
+            + str(r["excluded"])
+            + " / "
+            + str(r["before"])
+        )
     for s in m["surveys"]:
         parts.append(details(s))
-    if not m.get("datum"):
+    if single:
+        parts.append(bi(
+            "河床標高図｜川底の標高（m）を表示します。"
+            "等高線を追加するには06で「河床標高」を選びます。",
+            "Bed elevation (m) | To add contours, choose bed elevation in 06.",
+        ))
+    elif not m.get("datum"):
         parts.append(
             _t("確定断面比較には02で基準名と根拠を登録してください。")
         )
@@ -252,20 +288,31 @@ def report(m):
     )
     for j, comp in enumerate(a.get("components", [])):
         parts.append(
-            [_t("元"), _t("先"), _t("共通")][j]
+            (bi("河床標高図", "Bed elevation") if single else
+             [_t("元"), _t("先"), _t("共通")][j])
             + _t("の支持領域｜{0} 成分（4近傍・削除なし）").format(
                 comp["number"]
             )
         )
     if a:
         parts.append(
-            stored_status(a["status"])
+            (bi("河床標高図（暫定）", "Bed elevation (provisional)")
+             if single and stored_status(a["status"]) == _t("単日・暫定")
+             else stored_status(a["status"]))
             + _t("\u3000参照水面 {0} m").format(a["reference_m"])
         )
     if a:
         from .boundary_audit import describe
 
         parts.extend(describe(a.get("boundary_audit", {})))
+        if a.get("skipped_sensitivity"):
+            parts.append(
+                bi(
+                    "格子数の制限で除外した感度条件｜",
+                    "Skipped sensitivity scenarios (grid size) | ",
+                )
+                + str(len(a["skipped_sensitivity"]))
+            )
     if "selected_summary" in a:
         r = {
             k: 0.0 if v == 0 else v for k, v in a["selected_summary"].items()
@@ -387,7 +434,29 @@ def import_settings(win, mode, directory):
     )
 
 
+def _import_summary(info, method):
+    """Point to existing workflows without assuming that stage data exists."""
+    from .i18n import bi
+    text = details(info)
+    if method == "line":
+        hint = bi(
+            "測線測量は05で確認。水位補正を行う場合は02へ。",
+            "Inspect line surveys in 05. Use 02 for water-level correction.",
+        )
+    elif info["usable"] >= 3 and info["gps"] - info["duplicates"] >= 3:
+        hint = bi("面測量は03で未補正の等水深線図を作成できます。水位補正を行う場合は先に02へ。",
+                  "For area surveys, map raw depths in 03 "
+                  "or use 02 first for water-level correction.")
+    else:
+        hint = bi("等水深線図には正の水深を持つ異なる座標が3点以上必要です。",
+                  "Depth maps require positive depths at three "
+                  "or more distinct locations.")
+    return text + "\n" + hint
+
+
 def simple(plugin, mode):
+    from .i18n import bi
+
     win = plugin.iface.mainWindow()
     if mode == "diagnose":
         p = QFileDialog.getExistingDirectory(
@@ -412,14 +481,15 @@ def simple(plugin, mode):
         def done(result):
             map_layer = L.input_layer(*result)
             plugin.iface.setActiveLayer(map_layer)
-            if zoom:
-                plugin.iface.zoomToActiveLayer()
+            if zoom and result[1]["info"].get("gps"):
+                from .site_zoom import zoom as zoom_sites
+                zoom_sites(plugin, map_layer)
             info = result[1]["info"]
             ask(
                 win,
                 _t("取込完了"),
                 (
-                    details(info)
+                    _import_summary(info, kind)
                     if mode == "raw"
                     else _t(
                         "{0}\u3000{1}件\u3000標高あり {2}\u3000間隔（秒）{3}"
@@ -485,12 +555,26 @@ def simple(plugin, mode):
             )
         )
     if mode == "four":
+        d.setWindowTitle("06 ｜ " + _t("4分割図・PNG・PDF"))
+        helptext = QLabel(bi(
+            "比較元・比較先・変動量・補間の支持区分を同じ範囲で並べます。\n"
+            "背景付きは周囲を少し広く表示し、別のPNGとPDFに保存します。",
+            "Choose a change layer. All four panels use the same extent. "
+            "The optional basemap copy shows more of the surroundings.",
+        ))
+        helptext.setWordWrap(True)
+        form.addRow(helptext)
         dpi = QComboBox()
         dpi.addItems(["300", "160"])
         form.addRow(_t("解像度 dpi"), dpi)
+        from .basemap import Options
+
+        backdrop = Options(form)
     if mode == "external":
         external_zero = QCheckBox(_t("WGS84の (0°,0°) を許可"))
         form.addRow(external_zero)
+        external_zone = QLineEdit("+09:00")
+        form.addRow(_t("現地時差"), external_zone)
         fields = {}
         form.addRow(
             QLabel(
@@ -517,8 +601,18 @@ def simple(plugin, mode):
 
         box.currentIndexChanged.connect(refresh)
         refresh()
+
+    def accept():
+        if mode == "four":
+            try:
+                backdrop.value()
+            except ValueError as exc:
+                QMessageBox.warning(d, "BathyAssist", str(exc))
+                return
+        d.accept()
+
     go = QPushButton(_t("次へ"))
-    go.clicked.connect(d.accept)
+    go.clicked.connect(accept)
     form.addRow(go)
     if not d.exec():
         return
@@ -605,11 +699,10 @@ def simple(plugin, mode):
             if ask(
                 win,
                 _t("割当と品質を確認"),
-                details(w.describe(p))
-                + _t(
-                    "\n時差 +09:00、m、品質列は旧版規約（有効1、要確認0、"
-                    "範囲内in_range）"
-                ),
+                details(w.describe(p, zone=external_zone.text()))
+                + "\n" + w.c.parse_timezone(external_zone.text())[1]
+                + " | m · gps_valid=1 · depth_valid=1 · "
+                  "review_depth_flag=0 · in_range",
                 True,
             ):
                 plugin.show(
@@ -619,19 +712,28 @@ def simple(plugin, mode):
                         [p],
                         method="unknown",
                         parents=[layer.id()],
+                        zone=w.c.parse_timezone(external_zone.text())[1],
                         allow_zero=external_zero.isChecked(),
                     )
                 )
     elif mode == "info":
         ask(win, _t("調査・処理概要"), report(L.binding(layer)[1]))
     else:
-        folder, layout = L.figures(
+        background = backdrop.value() if mode == "four" else None
+        folder, layout, charts = L.figure_files(
             layer, mode, int(dpi.currentText()) if mode == "four" else 300
         )
         if layout:
             from .designer import present
 
-            present(plugin, layout, folder)
+            present(plugin, layout, folder, background=background)
+        elif charts:
+            from . import outputs
+
+            outputs.saved(
+                win, bi("横断面図を保存しました", "Cross-section images saved"),
+                folder, charts, png_only=True,
+            )
         else:
             QMessageBox.information(win, _t("作図完了"), str(folder))
 
@@ -679,7 +781,7 @@ def show(plugin, result, style=None):
     )
     if active:
         plugin.iface.setActiveLayer(active)
-        if plugin.zoom:
+        if plugin.zoom and any(x.get("gps", 0) for x in m["surveys"]):
             if ids and "area" not in m:
                 plugin.iface.mapCanvas().zoomToFeatureExtent(
                     union(plugin, created)
@@ -702,10 +804,20 @@ def show(plugin, result, style=None):
     v.addWidget(op)
     nextmode = []
     actions = (
-        [(_t("04 河床変動解析へ"), "area"), (_t("03 単日河床へ"), "single")]
+        [(_t("04 河床変動解析へ"), "area"), (_t("03 河床標高図を作成"), "single")]
         if ids
         else []
     )
+    if (
+        ids
+        and m.get("method") != "line"
+        and any(s.get("gps", 0) for s in m["surveys"])
+    ):
+        from .i18n import bi
+
+        actions.insert(
+            0, (bi("03 等水深線図を作成", "03 Create depth map"), "isobaths")
+        )
     if "selected_summary" in m.get("area", {}):
         actions.append((_t("06 4分割図を作成"), "four"))
     if "sections" in m:
@@ -777,11 +889,16 @@ def bind_common(inputs, edit):
 
 
 def process(plugin, mode, handoff=()):
+    from .i18n import bi
+
+    single = mode == "single"
     win = plugin.iface.mainWindow()
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.11.0")
+    d.setWindowTitle("BathyAssist for QGIS   0.15.3")
+    if single:
+        d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
     v = QVBoxLayout(d)
     scroll = QScrollArea()
@@ -820,25 +937,40 @@ def process(plugin, mode, handoff=()):
         form.addRow(label, row)
         return item
 
-    form.addRow(
-        QLabel(
+    if single:
+        intro = QLabel(bi(
+            "川底の高さを色で示します。水面標高を使って補正した面測量を1回分選びます。\n"
+            "例　水面の標高 10.00 m − 水深 2.00 m ＝ 川底の標高 8.00 m\n"
+            "地図の選択にかかわらず全件を確認し、有効な測点を使います。",
+            "Map bed elevation from one area survey corrected with water "
+            "surface elevations.\nExample   10.00 m surface − 2.00 m depth "
+            "= 8.00 m bed elevation.\nAll eligible points are used, "
+            "regardless of map selection.",
+        ))
+        intro.setWordWrap(True)
+        form.addRow(intro)
+    else:
+        form.addRow(QLabel(
             _t("生CSV 5列 ｜ WGS84・m・℃・UNIXミリ秒")
             if raw
+            else bi("補正済み全件CSVを1回分または2回分登録します。WGS84・m",
+                    "Register one or two full corrected CSVs. WGS84, m.")
+            if mode == "import"
             else _t("全件使用（選択は無視）｜ WGS84・m ｜ 先 − 元、正が堆積")
-        )
-    )
+        ))
     if handoff:
-        form.addRow(
-            QLabel(
-                _t(
-                    "数値保存完了画面から引継ぎ ｜ 日付と比較順を確認してください。"
-                )
+        form.addRow(QLabel(
+            bi("補正結果を引き継ぎました。調査日を確認してください。",
+               "Correction result selected. Check the survey date.")
+            if single else _t(
+                "数値保存完了画面から引継ぎ ｜ 日付と比較順を確認してください。"
             )
-        )
+        ))
     inputs = []
     for i in range(1 if mode == "single" else 2):
         label = [
-            _t("比較元 / 単日"),
+            bi("補正済み測点（1回分）", "Corrected survey")
+            if single else _t("比較元 / 単日"),
             _t("比較先") + (_t("（任意）") if not area else ""),
         ][i]
         if raw:
@@ -853,6 +985,7 @@ def process(plugin, mode, handoff=()):
         else:
             box = None
         item = file(
+            bi("または補正済み全件CSV", "Or full corrected CSV") if single else
             (_t("または生CSV") if raw else _t("または全件CSV"))
             if box
             else label
@@ -915,7 +1048,9 @@ def process(plugin, mode, handoff=()):
         )
     )
     form.addRow(zero)
-    datum = field(_t("共通の高さ基準名"))
+    datum = field(
+        bi("高さ基準名", "Vertical datum") if single else _t("共通の高さ基準名")
+    )
     evidence = field(_t("確認根拠（空欄は暫定）"))
     group = QgsCollapsibleGroupBox(_t("詳細設定"))
     detail = QFormLayout(group)
@@ -944,7 +1079,8 @@ def process(plugin, mode, handoff=()):
         interp.addItems(["TIN", "IDW"])
         form.addRow(_t("補間"), interp)
         h = field(_t("格子幅 m"), "0.25")
-        eps = field(_t("積算閾値 m"), "0")
+        if not single:
+            eps = field(_t("積算閾値 m"), "0")
         lat = field(_t("原点緯度 °（空欄は自動）"), "", detail)
         lon = field(_t("原点経度 °"), "", detail)
         cfg = [
@@ -982,8 +1118,9 @@ def process(plugin, mode, handoff=()):
             )
         )
         detail.addRow(normalize)
-        sensitivity = QCheckBox(_t("感度分析"))
-        detail.addRow(sensitivity)
+        if not single:
+            sensitivity = QCheckBox(_t("感度分析"))
+            detail.addRow(sensitivity)
     if raw:
         clock = field(_t("時計加算 秒"), "0", detail)
         offset = field(_t("喫水加算 m"), "0", detail)
@@ -1007,7 +1144,7 @@ def process(plugin, mode, handoff=()):
         group = QgsCollapsibleGroupBox(
             _t("表示設定 ｜ ラスタ（格子値を保持）")
         )
-        display = Fields(QFormLayout(group))
+        display = Fields(QFormLayout(group), single=single)
         group.setCollapsed(True)
         form.addRow(group)
         hide.setChecked(True)
@@ -1270,7 +1407,9 @@ def process(plugin, mode, handoff=()):
             raise ValueError(_t("同一データです。"))
         for i, (name, s) in enumerate(zip(names, stats)):
             note.append(
-                [_t("元\u3000"), _t("先\u3000")][i] + name + "\n" + details(s)
+                (bi("調査　", "Survey  ") if single else
+                 [_t("元\u3000"), _t("先\u3000")][i])
+                + name + "\n" + details(s)
             )
         if raw:
             note.append(
@@ -1279,6 +1418,17 @@ def process(plugin, mode, handoff=()):
                 )
             )
         if area:
+            if single and (
+                not stats[0]["refs"]
+                or stats[0]["missing_bed"] == stats[0]["total"]
+            ):
+                raise ValueError(bi(
+                    "河床標高には水面標高と基準水面が必要です。"
+                    "02で水面標高を使って補正してください。"
+                    "深さだけを見る場合は03の等水深線図を選びます。",
+                    "Bed elevation needs a water surface elevation and "
+                    "reference. Correct in 02 or map depths in 03.",
+                ))
             if not raw and (
                 any(len(s["refs"]) != 1 for s in stats)
                 or stats[0]["refs"] != stats[-1]["refs"]
@@ -1339,7 +1489,7 @@ def process(plugin, mode, handoff=()):
                     p,
                     int(k),
                     iso,
-                    num(eps),
+                    0.0 if single else num(eps),
                     shift,
                 )
                 kw.update(
@@ -1352,48 +1502,51 @@ def process(plugin, mode, handoff=()):
                     region=L.polygon(selected(region), selected(exclude)),
                 )
             kw["opt"].validate()
-            kw["sensitivity"] = not beds and sensitivity.isChecked()
-            o = kw["opt"]
-            note.append(
-                _t(
-                    "補間｜{0}\u3000格子 {1} m\u3000積算閾値 {2}"
-                    " m\u3000孤立 {3} m\u3000{4}\n範囲｜{5}\u3000辺 {6}"
-                    " m\u3000半径 {7} m"
-                ).format(
-                    o.method,
-                    format(o.h, "g"),
-                    format(o.epsilon, "g"),
-                    format(o.isolate, "g"),
-                    (
-                        _t("領域内判定")
-                        if kw["inside_only"]
-                        else _t("従来判定")
-                    ),
-                    (
-                        _t("保存面")
-                        if beds
-                        else (
-                            _t("自動・除外あり")
-                            if kw.get("region") and not kw["region"][0]
-                            else (
-                                _t("指定外周")
-                                if kw.get("region")
-                                else _t("自動")
-                            )
-                        )
-                    ),
-                    format(o.edge, "g"),
-                    format(o.radius, "g"),
-                )
-                + _t("\n差分は先 − 元。領域・基準・根拠の不足時は暫定。")
+            kw["sensitivity"] = (
+                not single and not beds and sensitivity.isChecked()
             )
+            o = kw["opt"]
+            region_name = (
+                _t("保存面") if beds
+                else _t("自動・除外あり") if kw.get("region") and not kw["region"][0]
+                else _t("指定外周") if kw.get("region") else _t("自動")
+            )
+            if single:
+                note.append(bi(
+                    "河床標高図｜{0}　格子 {1:g} m　孤立 {2:g} m　{3}\n"
+                    "範囲｜{4}　辺 {5:g} m　半径 {6:g} m\n"
+                    "今回の設定｜原点 {7}　格子シフト {8:g} m",
+                    "Bed elevation | {0}  Cell {1:g} m  Isolation {2:g} m  "
+                    "{3}\nExtent | {4}  Edge {5:g} m  Radius {6:g} m\n"
+                    "Settings | Origin {7}  Grid shift {8:g} m",
+                ).format(
+                    o.method, o.h, o.isolate,
+                    _t("領域内判定") if kw["inside_only"] else _t("従来判定"),
+                    region_name, o.edge, o.radius,
+                    kw["origin"] or _t("自動"), o.shift,
+                ))
+            else:
+                note.append(
+                    _t(
+                        "補間｜{0}\u3000格子 {1} m\u3000積算閾値 {2}"
+                        " m\u3000孤立 {3} m\u3000{4}\n範囲｜{5}\u3000辺 {6}"
+                        " m\u3000半径 {7} m"
+                    ).format(
+                        o.method, format(o.h, "g"), format(o.epsilon, "g"),
+                        format(o.isolate, "g"),
+                        _t("領域内判定") if kw["inside_only"] else _t("従来判定"),
+                        region_name, format(o.edge, "g"),
+                        format(o.radius, "g"),
+                    )
+                    + _t("\n差分は先 − 元。領域・基準・根拠の不足時は暫定。")
+                )
             if o.method == "IDW":
                 note.append(
                     _t("IDW｜指数 {0}\u3000最大近傍数 {1}").format(
                         format(o.power, "g"), o.k
                     )
                 )
-            if not beds:
+            if not beds and not single:
                 note.append(
                     _t(
                         "今回の設定｜原点 {0}\u3000格子シフト {1}"
@@ -1467,17 +1620,24 @@ def process(plugin, mode, handoff=()):
             _t("全件概要 ｜ WGS84・選択にかかわらず全測点"),
             "\n\n".join(note),
             True,
+            **({"confirm": bi("内容を確認して河床標高図を作成",
+                              "Confirm and map bed elevation")}
+               if single else {}),
         ):
             return
         kw["expected"] = hashes + ([wi["sha256"]] if wi else [])
         plugin.zoom = zoom.isChecked()
         plugin.directory = str(target)
 
+        state = [_t("入力検証")]
+
         def worker(task):
             def progress(s):
-                task.setProgress(min(95, task.progress() + 10))
+                state[0] = str(s)
+                if hasattr(s, "percent"):
+                    task.setProgress(s.percent)
 
-            return w.run(
+            result = w.run(
                 target,
                 mode,
                 paths,
@@ -1485,7 +1645,10 @@ def process(plugin, mode, handoff=()):
                 progress=progress,
                 **kw,
             )
+            task.setProgress(100)
+            return result
 
+        worker.stage = state
         hidden = (
             [
                 box.currentData()
