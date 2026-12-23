@@ -43,6 +43,15 @@ from . import (
 
 def paint(layer, lo, hi, n, continuous, opacity, key, reverse=False):
     palette = view.CHANGE if key == "delta" else view.BED
+    if key == "depth_m":
+        palette = [
+            "#ffffff",
+            "#cce9fc",
+            "#81c7ed",
+            "#348cc8",
+            "#11549b",
+            "#072856",
+        ]
     if reverse:
         palette = palette[::-1]
     shader = QgsRasterShader()
@@ -125,6 +134,7 @@ def register(result, root, m, opts):
         "delta": _t("変動 先−元"),
         "height": _t("相対高"),
         "depth": _t("水深"),
+        "depth_m": _t("水深") + " (m)",
         "support": _t("支持"),
         "components_A": _t("成分 A"),
         "components_B": _t("成分 B"),
@@ -193,11 +203,16 @@ def register(result, root, m, opts):
             map_layer,
             k == ("delta" if len(m["surveys"]) == 2 else "bed_0")
             and summary["kind"] == "bed"
-            or k == summary["kind"],
+            or k == summary["kind"] or k == "depth_m",
         ))
-    if (d / "contours.gpkg").exists():
+    line_path = d / (
+        "isobaths.gpkg"
+        if summary.get("field") in ("depth_ref_m", "depth_raw_m")
+        else "contours.gpkg"
+    )
+    if line_path.exists():
         map_layer = QgsVectorLayer(
-            str(d / "contours.gpkg"),
+            str(line_path),
             m["surveys"][summary["index"]]["date"]
             + " "
             + {
@@ -244,10 +259,32 @@ def register(result, root, m, opts):
             p.fieldName = label_expression(
                 summary["interval"], summary.get("base", 0)
             )
+            if summary.get("field") in ("depth_ref_m", "depth_raw_m"):
+                from qgis.core import QgsTextFormat, QgsTextBufferSettings
+                # Avoid labels on tiny rings.
+                # @map_scale converts 12 mm on paper to metres.
+                p.fieldName = (
+                    'CASE WHEN "major" = 1 AND '
+                    'length($geometry) >= 0.012 * @map_scale THEN '
+                    + p.fieldName
+                    + ' END'
+                )
+                fmt = QgsTextFormat()
+                fmt.setSize(8.5)
+                fmt.setColor(QColor("#152f44"))
+                halo = QgsTextBufferSettings()
+                halo.setEnabled(True)
+                halo.setColor(QColor("#ffffff"))
+                halo.setSize(.65)
+                fmt.setBuffer(halo)
+                p.setFormat(fmt)
             p.placement = Qgis.LabelPlacement.Line
             map_layer.setLabeling(QgsVectorLayerSimpleLabeling(p))
             map_layer.setLabelsEnabled(True)
-        prepared.append((map_layer, True))
+        if summary.get("field") in ("depth_ref_m", "depth_raw_m"):
+            prepared.insert(0, (map_layer, True))
+        else:
+            prepared.append((map_layer, True))
     for i in range(len(m["surveys"])):
         rel = "area/" + m["tag"] + f"_quality_{i}.csv"
         if rel not in m["files"]:
@@ -281,9 +318,17 @@ def register(result, root, m, opts):
     group = proj.layerTreeRoot().insertGroup(
         0, m["tag"] + " GIS " + d.name[-5:]
     )
-    for map_layer, visible in prepared:
-        proj.addMapLayer(map_layer, False)
-        group.addLayer(map_layer).setItemVisibilityChecked(visible)
+    added = []
+    try:
+        for map_layer, visible in prepared:
+            if not proj.addMapLayer(map_layer, False):
+                raise IOError(_t("等値線読込失敗"))
+            added.append(map_layer.id())
+            group.addLayer(map_layer).setItemVisibilityChecked(visible)
+    except Exception:
+        proj.removeMapLayers(added)
+        proj.layerTreeRoot().removeChildNode(group)
+        raise
     from .overlay import front
 
     front()
@@ -296,9 +341,20 @@ def dialog(plugin):
     win = plugin.iface.mainWindow()
     d = QDialog(win)
     d.setWindowTitle(_t("06 ｜ 保存格子からGIS成果を作成"))
-    form = QFormLayout(d)
+    from qgis.PyQt.QtCore import QTimer
+    from qgis.PyQt.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+    from .basemap import Options
+
+    column = QVBoxLayout(d)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    content = QWidget()
+    form = QFormLayout(content)
+    scroll.setWidget(content)
+    column.addWidget(scroll)
+    d.resize(850, 690)
     box = combo("bed", plugin.last.get("bed"))
-    form.addRow(_t("元の河床面（比較時は対象日を指定）"), box)
+    form.addRow(_t("河床標高のレイヤ（比較時は対象日を指定）"), box)
     info = QLabel()
     info.setWordWrap(True)
     form.addRow(info)
@@ -330,10 +386,15 @@ def dialog(plugin):
     def update():
         ids.clear()
         info.clear()
+        panels.setEnabled(False)
         try:
             if not selected(box):
+                panels.setChecked(False)
                 return
             root, m, i = L.binding(selected(box))
+            panels.setEnabled(len(m["surveys"]) == 2)
+            if not panels.isEnabled():
+                panels.setChecked(False)
             comps = m["area"].get("components", [])
             if comps:
                 sizes = comps[-1]["cells"]
@@ -348,10 +409,9 @@ def dialog(plugin):
                     )
                 )
         except Exception:
+            panels.setChecked(False)
             info.setText(_t("リンクを確認してください。"))
 
-    box.currentIndexChanged.connect(update)
-    update()
     form.addRow(
         QLabel(
             _t(
@@ -391,8 +451,20 @@ def dialog(plugin):
     points = flag(_t("診断点を表示（重複XYは1点）"))
     panels = flag(_t("派生4分割図も作成（2日比較のみ）"))
     panels.toggled.connect(grid.setEnabled)
+    backdrop = Options(form, panels)
+
+    # Wait for the scroll range to reflect the expanded form. A dialog-owned
+    # timer cannot run after its widgets have been destroyed.
+    reveal = QTimer(d)
+    reveal.setSingleShot(True)
+    reveal.timeout.connect(lambda: scroll.ensureWidgetVisible(backdrop.panel))
+    backdrop.check.toggled.connect(
+        lambda checked: reveal.start(0) if checked else reveal.stop()
+    )
+    box.currentIndexChanged.connect(update)
+    update()
     go = QPushButton(_t("GeoTIFFを作成・登録"))
-    form.addRow(go)
+    column.addWidget(go)
 
     def submit():
         try:
@@ -453,6 +525,7 @@ def dialog(plugin):
             )
             grid_on = grid.isChecked()
             make_panels = panels.isChecked()
+            background = backdrop.value()
 
             def done(result):
                 register(result, root, m, opts)
@@ -494,7 +567,10 @@ def dialog(plugin):
                 if layout:
                     from .designer import present
 
-                    present(plugin, layout, dest)
+                    present(
+                        plugin, layout, dest, stem="four",
+                        background=background,
+                    )
 
             plugin.start(
                 lambda task: spatial.export(

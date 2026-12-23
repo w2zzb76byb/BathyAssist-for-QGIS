@@ -90,6 +90,8 @@ def binding(layer, preview=False):
         )
     m = w.manifest(root / "manifest.json")
     i = int(layer.customProperty("bathyassist/index"))
+    if role(layer) in ("point", "bed") and not 0 <= i < len(m["surveys"]):
+        raise ValueError(_t("有効な入力番号を2件指定してください。"))
     if (
         layer.crs().authid() != "EPSG:4326"
         or layer.customProperty("bathyassist/run") != m["run_id"]
@@ -221,7 +223,9 @@ def attach(root, m):
                     + " "
                     + m["run_id"][:5]
                 )
-                if j < 2:
+                if len(layers) == 1:
+                    suffix = " " + _t("河床標高 (m)") + suffix
+                elif j < 2:
                     suffix = (
                         " "
                         + (_t("比較元") if j == 0 else _t("比較先"))
@@ -250,6 +254,13 @@ def attach(root, m):
 
 
 def figures(layer, kind="four", dpi=300):
+    """Keep the original (folder, layout) interface for existing callers."""
+    return figure_files(layer, kind, dpi)[:2]
+
+
+def figure_files(layer, kind="four", dpi=300):
+    """Return saved chart labels in rendering order, never from a scan."""
+    labels = []
     root, m, _ = binding(layer)
     meta = dict(m["area"], survey_times=m["surveys"])
     w.validate(root, derived=True)
@@ -324,7 +335,9 @@ def figures(layer, kind="four", dpi=300):
 
                         visibility(
                             [map_layer],
-                            map_layer.customProperty("bathyassist/grid", False),
+                            map_layer.customProperty(
+                                "bathyassist/grid", False
+                            ),
                             False,
                         )
                     _, layout = view.render(
@@ -342,7 +355,9 @@ def figures(layer, kind="four", dpi=300):
         else:
             if "sections" not in m:
                 raise ValueError(_t("05 の断面解析結果を指定してください。"))
-            view.profile_charts(out, meta, w.resolve(root, m, m["sections"]))
+            labels = view.profile_charts(
+                out, meta, w.resolve(root, m, m["sections"])
+            )
         for f in list(out.iterdir()):
             # Keep the run tag and provide a readable, localised name
             # outside the run.
@@ -357,7 +372,10 @@ def figures(layer, kind="four", dpi=300):
                 _t("保存先名が重複しました。再実行してください。")
             )
         out.rename(root / name)
-    return root / name, layout
+    return root / name, layout, [
+        (f"{i:03}   {uid}", f"{name}_{i:03}")
+        for i, uid in enumerate(labels, 1)
+    ]
 
 
 def polygon(layer, exclude):
@@ -458,6 +476,12 @@ def input_layer(root, m):
     )
     if not map_layer.isValid():
         raise ValueError(_t("GISレイヤを読み込めません。保存先 ") + str(root))
+    if raw and m.get("site_subset"):
+        from .i18n import bi
+
+        map_layer.setName(
+            map_layer.name() + bi(" 【地点限定】", " [Single site]")
+        )
     tag(map_layer, m, m["role"], 0)
     st.remember(
         map_layer, [m["info"]], map_layer.name()[len(m["info"]["date"]):]

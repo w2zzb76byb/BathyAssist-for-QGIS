@@ -2,12 +2,12 @@
 name=BathyAssist for QGIS
 description=Bathymetric change analysis and cross-sections for repeat sonar surveys
 about=Experimental research tool for water-level correction, supported riverbed change volumes and cross-sections. Japanese UI in Japanese QGIS and English elsewhere. English and Japanese documentation. Requires QGIS Python 3.10+ with NumPy, SciPy, Matplotlib, ContourPy (contours), GDAL/OGR and PROJ. Use WGS84 sonar CSV and supported water XLSX or validated corrected points. Verify the vertical datum and common support.
-version=0.11.0
+version=0.15.3
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 experimental=True
 author=Ryuna Abe
-email=ryuna.abe.dev@gmail.com
+email=riverxs.qgis@gmail.com
 homepage=https://github.com/w2zzb76byb/BathyAssist-for-QGIS#readme
 repository=https://github.com/w2zzb76byb/BathyAssist-for-QGIS
 tracker=https://github.com/w2zzb76byb/BathyAssist-for-QGIS/issues
@@ -15,7 +15,19 @@ license=GPL-3.0-or-later
 category=Vector
 icon=icon.svg
 tags=bathymetry,sediment,river,sonar,cross-section
-changelog=0.11.0: New name, separate package and settings. Start with a new project.
+changelog=0.15.3: Label and fit the shared scale on four-panel maps. Report repeat requests during a task as information.
+    0.15.2: Add an editable common metric scale bar to four-panel layouts.
+    0.15.1: Show multi-day time ranges. Reveal the basemap outside the support domain in four-panel exports.
+    0.15.0: Clarify depth and bed elevation maps. Save optional four-panel copies with a credited project raster.
+    0.14.1: Open saved PDF and PNG figures from existing result windows and layout notifications.
+    0.14.0: Map combined timestamps and elevations, speed up grids, show task stages, shade preview sections and optionally export a basemap.
+    0.13.0: Column hints, boundary drawing from depth maps and reversible single-site copies.
+    0.12.4: Improve Python readability and test maintenance. No changes to calculations, temperature handling or file formats.
+    0.12.3: Fix CSV import consistency, time and unit checks, profile quality flags, GeoPackage writes and UI cleanup.
+    0.12.2: Map uncorrected depths directly from raw area surveys.
+    0.12.1: Restore optional zoom after mapped sounding imports.
+    0.12.0: Experimental import, QA and single-survey corrected-depth maps.
+    0.11.0: New name, separate package and settings. Start with a new project.
     0.10-alpha: Survey time labels and same-day comparison checks.
     0.9-alpha: Hardened XLSX parsing, explicit grid reuse checks, updated manual section tool and Python cleanup.
     0.8-alpha: English and Japanese interface and figures, outline-only analysis boundaries.

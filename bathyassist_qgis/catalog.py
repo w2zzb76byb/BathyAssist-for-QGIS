@@ -627,7 +627,7 @@ EN = {
     "BathyAssist ｜ 数値保存完了": "BathyAssist • Results saved",
     "登録 {0} レイヤ\u3000{1}\n\n": "Registered {0} layers   {1}\n\n",
     "04 河床変動解析へ": "04 Analyse bed change",
-    "03 単日河床へ": "03 Single-date bed",
+    "03 河床標高図を作成": "03 Map bed elevation",
     "06 4分割図を作成": "06 Create four-panel map",
     "06 横断面図を作成": "06 Create cross-sections",
     "閉じて地図を確認": "Close and view map",
@@ -1021,8 +1021,8 @@ EN = {
     ),
     "高さ基準を後登録": "Register vertical datum later",
     "補正結果を確認": "Review correction",
-    "03 河床地形の生成": "03 Build bed surface",
-    "単日河床面": "Single-date bed surface",
+    "03 水深図・河床標高図の作成": "03 Depth and bed elevation maps",
+    "河床標高図の作成（1回分の調査）": "Bed elevation map (one survey)",
     "04 面的河床変動解析": "04 Analyse bed change",
     "解析ポリゴンを描く": "Draw analysis boundary",
     "測点・保存面から比較／閾値変更": (
@@ -1062,11 +1062,11 @@ EN = {
     "描画または処理を終えてから開始してください。": (
         "Finish drawing or processing first."
     ),
-    "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\nDevelopment "
+    "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\nDevelopment "
     "assistance: ChatGPT (OpenAI)\nExperimental | 研究用・個別対応の保証なし\nQGIS {0}  ｜"
     "  Qt {1}  ｜  PyQt {2}\nCore 0.2.9-beta  /  測深補正 3.1.16・3.1.19\n"
     "研究用試作版。基準・支持範囲と除外点を確認してください。": (
-        "BathyAssist for QGIS  0.11.0\nAuthor: Ryuna Abe\nDevelopment"
+        "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\nDevelopment"
         " assistance: ChatGPT (OpenAI)\nExperimental • Research use."
         " Individual support is not guaranteed.\nQGIS {0}  •  Qt {1}  • "
         " PyQt {2}\nCore 0.2.9-beta  /  Depth correction 3.1.16 and"
@@ -1428,7 +1428,7 @@ EN = {
     "XY診断 ": "XY check ",
     "診断点読込失敗": "Cannot load diagnostic points",
     "06 ｜ 保存格子からGIS成果を作成": "06 • GIS outputs from saved grid",
-    "元の河床面（比較時は対象日を指定）": (
+    "河床標高のレイヤ（比較時は対象日を指定）": (
         "Bed surface (select date for comparison)"
     ),
     "除外する単日／共通成分ID（カンマ）": (

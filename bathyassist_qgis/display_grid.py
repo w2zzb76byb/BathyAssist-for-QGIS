@@ -56,7 +56,7 @@ def settings(map_layer):
 
 
 class Fields:
-    def __init__(self, form):
+    def __init__(self, form, *, single=False):
         self.inputs = {}
         for k, label in [
             ("grid", _t("格子線を重ねる")),
@@ -83,7 +83,8 @@ class Fields:
             else:
                 b = QLineEdit()
             self.inputs[k] = b
-            form.addRow(label, b)
+            if not single or k != "limit":
+                form.addRow(label, b)
         self.inputs["continuous"].toggled.connect(
             self.inputs["classes"].setDisabled
         )
@@ -189,7 +190,9 @@ def apply(root, m, layers, s, dest=None, activate=False):
         if L.role(map_layer) in ("bed", "change", "support")
     ]
     vectors.sort(
-        key=lambda map_layer: int(map_layer.customProperty("bathyassist/index"))
+        key=lambda map_layer: int(
+            map_layer.customProperty("bathyassist/index")
+        )
     )
     if len(vectors) not in (1, 4):
         raise ValueError(_t("格子セットを01から再登録してください。"))
@@ -396,7 +399,10 @@ def layer_switches(plugin):
     tree = project.layerTreeRoot()
     for layer in project.mapLayers().values():
         role = layer.customProperty("bathyassist/kind") or L.role(layer)
-        if not role and layer.customProperty("bathyassist/state") == "candidate":
+        if (
+            not role
+            and layer.customProperty("bathyassist/state") == "candidate"
+        ):
             role = "original"
         if layer.customProperty("bathyassist/view05"):
             role = "raster"

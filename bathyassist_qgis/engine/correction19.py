@@ -675,6 +675,7 @@ def read_water_xlsx(
     path: Path,
     tz: dt.timezone = dt.timezone(dt.timedelta(hours=9)),
     time_col: str = "time_jst",
+    *, preview_sheet=None,
 ) -> list[dict]:
     """全観測行を検査した後にモードを決定。標準形式・企業形式・ISO日付セルに対応。"""
     with zipfile.ZipFile(path) as z:
@@ -692,6 +693,11 @@ def read_water_xlsx(
                 )
             )
         first = book.find("s:sheets/s:sheet", NS)
+        if preview_sheet is not None:
+            sheets = list(book.findall("s:sheets/s:sheet", NS))
+            if not 0 <= preview_sheet < len(sheets):
+                raise ValueError(_t("水位Excelにシートがありません。"))
+            first = sheets[preview_sheet]
         if first is None:
             raise ValueError(_t("水位Excelにシートがありません。"))
         relationship = first.get(
@@ -758,7 +764,16 @@ def read_water_xlsx(
         cells = {}
         for c in root.findall("s:sheetData/s:row/s:c", NS):
             address = c.get("r")
-            if not address or address.rstrip("0123456789") not in (
+            if preview_sheet is not None:
+                if not re.fullmatch(r"[A-Z][1-9][0-9]{0,6}", address or ""):
+                    continue
+                if address in cells:
+                    raise ValueError(
+                        _t(
+                            "水位ExcelのXMLが不正です。DTD・外部参照を含まないXLSXで保存し直してください。"
+                        )
+                    )
+            elif not address or address.rstrip("0123456789") not in (
                 "A",
                 "B",
                 "C",
@@ -863,6 +878,8 @@ def read_water_xlsx(
                 continue
             cells[address] = value
 
+    if preview_sheet is not None:
+        return [s.get("name") for s in sheets], cells
     if _detect_water_sheet_mode(cells, datetime_style_rows) == "combined":
         return _read_combined_datetime_water(
             cells, tz, time_col, datetime_style_rows
@@ -1639,10 +1656,14 @@ def _cleanup_previous_outputs(
 
 
 def _is_valid_xy(lat: float, lon: float) -> bool:
-    from .policy import zero
+    if __package__:
+        from .policy import zero
+    else:
+        from policy import zero
 
     return (
-        (zero.get() or lat != 0 or lon != 0)
+        lat is not None and lon is not None
+        and (zero.get() or lat != 0 or lon != 0)
         and -90 <= lat <= 90
         and -180 <= lon <= 180
     )
@@ -1666,66 +1687,11 @@ def _read_raw_csv(
     tz: dt.timezone,
     sound_speed_enabled: bool = False,
 ) -> tuple[list[tuple], list[tuple]]:
-    """生CSVを検証しながら読み込み、(raw_tuples, parsed_items) を返す。"""
-    raw_tuples = []
-    parsed = []
-    with raw_path.open(encoding="utf-8-sig", newline="") as f:
-        for n, line in enumerate(csv.reader(f), 1):
-            # 完全な空行のみ無視。列の一部だけ欠けた行は従来どおりエラーにする。
-            if not line or all(not cell.strip() for cell in line):
-                continue
-            if len(line) != 5:
-                raise ValueError(
-                    _t("{0} {1} 行: 5列必要です（ヘッダーなし）").format(
-                        raw_path.name, n
-                    )
-                )
-            try:
-                lat, lon, depth, temp = map(float, line[:4])
-                timestamp = int(line[4])
-            except ValueError as exc:
-                raise ValueError(
-                    _t(
-                        "{0} {1} 行: 先頭4列は数値、5列目はUNIXミリ秒の整数が必要です。"
-                    ).format(raw_path.name, n)
-                ) from exc
-            if not all(math.isfinite(x) for x in [lat, lon, depth, temp]):
-                raise ValueError(
-                    _t("{0} {1} 行: 非有限値があります").format(
-                        raw_path.name, n
-                    )
-                )
-            if (
-                sound_speed_enabled
-                and depth > 0
-                and _is_valid_xy(lat, lon)
-                and not (-2.0 <= temp <= 45.0)
-            ):
-                raise ValueError(
-                    _t(
-                        "{0} {1} 行: 水温が音速補正の有効範囲（-2.0 ～ 45.0"
-                        " ℃）外です（temp_c={2}）。センサー値を確認するか、"
-                        "水温による音速補正をオフにしてください。"
-                    ).format(raw_path.name, n, temp)
-                )
-            t = timestamp + offset_ms
-            try:
-                time_str = iso_local(t, tz)
-            except (OverflowError, ValueError) as exc:
-                raise ValueError(
-                    _t(
-                        "{0} {1} 行: UNIXミリ秒または時刻補正が扱える日時の範囲を超えています。"
-                    ).format(raw_path.name, n)
-                ) from exc
-            raw_tuples.append(tuple(line))
-            parsed.append(
-                (n, lat, lon, depth, temp, timestamp, t, time_str)
-            )
-    if not parsed:
-        raise ValueError(
-            _t("{0}: 測深CSVにデータ行がありません。").format(raw_path.name)
-        )
-    return raw_tuples, parsed
+    if __package__:
+        from .observations import read
+    else:
+        from observations import read
+    return read(raw_path, offset_ms, tz, sound_speed_enabled)
 
 
 def _make_coord_key_fn(points: list[dict], grid_m: float):
@@ -1962,13 +1928,11 @@ def _process_single_dataset(
         valid_xy = _is_valid_xy(lat, lon)
         valid_depth = depth > 0
 
-        if sound_on and valid_depth and valid_xy:
+        if sound_on and valid_depth:
             c_actual = calculate_sound_speed_mps(temp, salinity, depth)
             c_factor = c_actual / c_nom
             depth_acoustic = depth * c_factor
         elif sound_on:
-            # 音速補正ON時は、音速を適用できないGPS無効行を補正済み水深系列へ混在させない。
-            # 生水深は depth_raw_m に保持し、音速補正水深・水位補正水深・河床標高は空欄とする。
             c_actual = None
             c_factor = None
             depth_acoustic = None
@@ -2019,6 +1983,8 @@ def _process_single_dataset(
             "gps_valid": int(valid_xy),
             "depth_valid": int(valid_depth),
         }
+        if getattr(parsed, "reasons", {}):
+            result["coordinate_status"] = parsed.reasons.get(n, "ok")
         if sound_on:
             result["sound_speed_mps"] = c_actual
             result["sound_speed_factor"] = c_factor
@@ -2136,6 +2102,9 @@ def _process_single_dataset(
         summary = _finalize_summary(
             summary, time_col, tz_label, sound_on, sound_summary
         )
+        summary["coordinate_issues"] = dict(
+            collections.Counter(getattr(parsed, "reasons", {}).values())
+        )
         return summary, allrows, [], []
 
     gps = [
@@ -2145,7 +2114,7 @@ def _process_single_dataset(
         and r["depth_valid"]
         and r["water_coverage"] == "in_range"
     ]
-    if not gps:
+    if not gps and not any(r["depth_ref_m"] is not None for r in allrows):
         raise ValueError(
             _t("{0}: 時刻・水深・座標が揃った測点がありません").format(
                 source_label
@@ -2230,17 +2199,21 @@ def _process_single_dataset(
         survey_range_text=survey_range_text,
         survey_duration_seconds=duration_seconds,
         survey_duration_text=survey_duration_text,
-        gps_start_local=min(r[time_col] for r in gps),
-        gps_end_local=max(r[time_col] for r in gps),
+        gps_start_local=min((r[time_col] for r in gps), default=None),
+        gps_end_local=max((r[time_col] for r in gps), default=None),
         water_start_local=water[0][time_col],
         water_end_local=water[-1][time_col],
         water_observations=len(water),
         survey_water_min_m=min(ha),
         survey_water_max_m=max(ha),
-        gps_water_min_m=min(hg),
-        gps_water_max_m=max(hg),
-        correction_min_m=min(r["water_correction_m"] for r in gps),
-        correction_max_m=max(r["water_correction_m"] for r in gps),
+        gps_water_min_m=min(hg, default=None),
+        gps_water_max_m=max(hg, default=None),
+        correction_min_m=min(
+            (r["water_correction_m"] for r in gps), default=None
+        ),
+        correction_max_m=max(
+            (r["water_correction_m"] for r in gps), default=None
+        ),
         reference_el_m=ref if has_elevation else None,
         site_datum_el_m=site_datum_el_m,
         depth_offset_m=args.depth_offset,
@@ -2249,9 +2222,7 @@ def _process_single_dataset(
         review_gps_rows=[
             r["source_row"] for r in gps if r["review_depth_flag"]
         ],
-        max_interval_s=max(
-            (b - a) / 1000 for a, b in zip(times, times[1:])
-        ),
+        max_interval_s=max((b - a) / 1000 for a, b in zip(times, times[1:])),
         raw_sha256=hashlib.sha256(raw_path.read_bytes()).hexdigest(),
         water_sha256=hashlib.sha256(args.water.read_bytes()).hexdigest(),
         spatial_assumption=(
@@ -2292,6 +2263,9 @@ def _process_single_dataset(
     )
     summary = _finalize_summary(
         summary, time_col, tz_label, sound_on, sound_summary
+    )
+    summary["coordinate_issues"] = dict(
+        collections.Counter(getattr(parsed, "reasons", {}).values())
     )
     return summary, allrows, gps, unique
 
@@ -2588,9 +2562,23 @@ def main(argv=None):
             ref = args.reference
             ref_source = "manual"
         else:
-            earliest_ms = min(
-                _valid_survey_start(parsed)
+            positioned = [
+                parsed
                 for _, _, _, parsed in loaded_raws
+                if any(_is_valid_xy(r[1], r[2]) and r[3] > 0 for r in parsed)
+            ]
+            earliest_ms = (
+                min(map(_valid_survey_start, positioned))
+                if positioned
+                else min(
+                    (
+                        r[6]
+                        for *_, group in loaded_raws
+                        for r in group
+                        if r[3] > 0 and times[0] <= r[6] <= times[-1]
+                    ),
+                    default=times[0],
+                )
             )  # parsed[6] は既に時刻補正済み
             survey_ms = earliest_ms
             h_first, _ = interpolate(

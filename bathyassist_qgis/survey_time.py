@@ -6,21 +6,32 @@ from datetime import date, datetime
 from .i18n import tr as _t
 
 
-def window(row):
+def _display_period(row):
+    """Validate both local endpoints against the stored survey date span."""
     try:
         start, end = map(datetime.fromisoformat, row["local"])
+        expected = start.date().isoformat()
+        if start.date() != end.date():
+            expected += "~" + end.date().isoformat()
         if (
             row.get("missing_time", 0)
             or start.tzinfo is None
             or start.utcoffset() != end.utcoffset()
-            or start.date() != end.date()
-            or start.date().isoformat() != row["date"]
+            or expected != row["date"]
             or start > end
         ):
             return None
         return start, end
     except (KeyError, ValueError, TypeError, OverflowError):
         return None
+
+
+def window(row):
+    """Keep comparison eligibility restricted to single-day surveys."""
+    period = _display_period(row)
+    if period and period[0].date() == period[1].date():
+        return period
+    return None
 
 
 def ordered(a, b):
@@ -51,7 +62,7 @@ def labels(rows, kind="figure", force=False):
     )
     if not show:
         return [r["date"] for r in rows]
-    periods = [window(r) for r in rows]
+    periods = [_display_period(r) for r in rows]
     fmt = "%H:%M"
     for period in periods:
         if period and any(t.second or t.microsecond for t in period):
@@ -66,6 +77,12 @@ def labels(rows, kind="figure", force=False):
                     t.time().isoformat(timespec="milliseconds")
                     for t in period
                 ]
+            if period[0].date() != period[1].date():
+                result.append(" – ".join(
+                    t.date().isoformat() + " " + stamp
+                    for t, stamp in zip(period, stamps)
+                ))
+                continue
             span = "–".join(dict.fromkeys(stamps))
         else:
             span = _t("時刻不明")
@@ -135,7 +152,9 @@ def refresh():
             node.setName(title)
             node.setCustomProperty("bathyassist/autoName", title)
     for layer in layers.values():
-        source = layers.get(str(layer.customProperty("bathyassist/view05", "")))
+        source = layers.get(
+            str(layer.customProperty("bathyassist/view05", ""))
+        )
         if source and layer.name() == layer.customProperty(
             "bathyassist/autoName", ""
         ):
@@ -213,7 +232,9 @@ def register_previous():
             ):
                 continue
             suffix = title.removeprefix(start)
-            if role == "bed":
+            if role == "bed" and len(rows) == 1:
+                suffix = " " + _t("河床標高 (m)") + " " + key
+            elif role == "bed":
                 suffix = (
                     " "
                     + (_t("比較元") if not index else _t("比較先"))

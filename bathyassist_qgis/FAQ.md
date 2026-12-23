@@ -1,8 +1,8 @@
 # FAQ / よくある質問・既知の問題
 
-> **0.11.0 · Experimental** — Separate plugin ID. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.15.3 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
-> **独立した実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+> **0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
 
 - **No layout? 図が出ない** — Run Synthetic demo, check the results and open 06. 解析後に変動レイヤを06で選択。保存先は書込可能な新しいフォルダにする。
@@ -13,10 +13,14 @@
 - **RX01** Check dependencies in QGIS Python. QGIS付属環境で必要なライブラリを確認。Windowsでは対応するQGIS配布元のパッケージを使い、システムPythonやQtと混在させない。
 - **RX02** Check permissions, locks and space. 書込権限、使用中のファイル、空き容量を確認。
 - **RX03** Check inputs, CRS, masks and datum. 入力形式・基準・範囲・編集状態を確認。
+- **RX04** Reduce the extent or increase cell spacing. メモリ不足。範囲を絞るか格子を粗くします。
 - **RX99** Retry the artificial demo in a fresh profile. 出力を使う前に新規プロファイルで人工例を再確認。
 - **Reporting** Share only the BathyAssist RX line after review. Never attach raw files, project files, screenshots, full logs, paths or coordinates. 公開Issueには人工例の再現手順と確認したRX行だけを記載。診断JSON、端末内詳細、地図や実測結果の添付禁止。
 
-## 0.11.0
+## 0.15.3
+
+- **No depth map / 水深図が作れない**　Choose a raw or corrected area survey with at least three non-collinear positions. 面測量の生測深点または補正済み測点を選択します。正の水深を持つ異なる座標が3点以上必要です。補正済みの場合は基準と水位範囲も確認します。一直線上の測点では面を作れません。水温がなければ音速補正をオフにします。
+- **Check figures / 確認図**　In 03 enable A4 output. 03でA4出力を選び、新しい出力フォルダの print 内を確認してください。印刷に失敗した場合も、先に保存した地図ファイルは残ります。
 
 - **XLSX import stopped / 水位表で停止した場合**　Check the first worksheet and the [XML limits](README_EN.md#reading-water-workbooks). Work with a trusted copy. [上限と対応形式](README_JA.md#水位excelの読み込み)を確認し、信頼できる元データから必要な行だけを新しいブックに保存してください。補正の前後をカバーする観測行を残してください。
 
@@ -41,3 +45,15 @@
 
 - **両日OFF / Both dates off**　どちらかの日を表示すると保存を再開できます。Show either date to resume export.
 - **支持なし / No support**　単日で欠測と測線位置を確認。支持条件を緩めて穴を埋めないでください。Inspect each date before changing settings.
+
+## 03でどちらを選ぶか
+
+- 水面からの深さを見るときは「等水深線図の作成」を選びます。01の生測深点なら観測時の水面、02の補正済み測点なら基準水面から下向きに測った深さです。
+- 川底の高さを見るときは「河床標高図の作成（1回分の調査）」を選びます。旧称は「単日河床面」です。水面標高のある面測量の補正結果を1回分使います。基準水面が標高10 m、補正水深が2 mなら川底は標高8 mです。等高線は06で「河床標高 m」と「等値線を作成」を選びます。
+- 2回の調査の堆積・侵食を見るときは04に補正済み測点を2組指定できます。両方の高さの基準と補間の支持範囲を確認してください。
+
+## Which map in 03?
+
+- Choose depth for distance down from the water surface. Raw soundings use the observed water surface. Corrected soundings use the reference surface.
+- Choose bed elevation for the height of the bed. Use one corrected area survey with water surface elevations. A reference surface at 10 m and corrected depth of 2 m give a bed elevation of 8 m. Add contours in 06 by selecting bed elevation and enabling contours.
+- For changes, supply two corrected surveys directly in 04. Check the vertical datum and common support.

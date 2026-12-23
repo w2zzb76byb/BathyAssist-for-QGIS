@@ -7,21 +7,27 @@ from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 import csv
 import json
-import math
 import tempfile
 import numpy as np
-from scipy.spatial import cKDTree, Delaunay
+from scipy.spatial import cKDTree, Delaunay, QhullError
+from ..i18n import bi
+
 from . import policy
 from .core import (
     to_xy,
     inside_region,
-    triangle_in_region,
-    segment_in_region,
+    cross2,
+    _boundary_cross,
+    in_polygon,
     isolation_flags,
     validate_polygon,
     sha_file,
 )
 from . import __version__
+
+
+class GridLimit(ValueError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -55,9 +61,7 @@ class Options:
 
 def read_area(s, origin):
     if s.mode != "area" or sha_file(Path(s.path)) != s.sha256:
-        raise ValueError(
-            _t("面測量の入力と登録ハッシュを確認してください。")
-        )
+        raise ValueError(_t("面測量の入力と登録ハッシュを確認してください。"))
     groups = defaultdict(list)
     refs = set()
     counts = Counter()
@@ -93,7 +97,7 @@ def read_area(s, origin):
                         r["reference_el_m"],
                     ],
                 )
-            except ValueError:
+            except (ValueError, TypeError):
                 counts["invalid_number"] += 1
                 continue
             if (
@@ -110,10 +114,12 @@ def read_area(s, origin):
     if len(refs) != 1 or len(groups) < 3:
         raise ValueError(_t("単一の有限な参照水面と3座標以上が必要です。"))
     xy = to_xy(list(groups), origin)
-    stats = np.array([
-        [len(v), min(v), *np.quantile(v, [0.25, 0.50, 0.75]), max(v)]
-        for v in groups.values()
-    ])
+    stats = np.array(
+        [
+            [len(v), min(v), *np.quantile(v, [0.25, 0.50, 0.75]), max(v)]
+            for v in groups.values()
+        ]
+    )
     return xy, stats, refs.pop(), dict(counts)
 
 
@@ -128,8 +134,61 @@ def point_masks(xy, opt, outer, holes):
     return inside & ~isolated, inside, isolated, dist
 
 
+class Step(str):
+    """Keep the original text callback and expose weighted completion."""
+
+    def __new__(cls, text, percent):
+        message = super().__new__(cls, text)
+        message.percent = percent
+        return message
+
+
+def _segments(a, b, outer, holes, cancel=lambda: False):
+    """Same midpoint and proper-crossing rules as core.segment_in_region."""
+    ok = inside_region((a + b) / 2, outer, holes)
+    u = b - a
+    for ring in ([outer] if outer else []) + list(holes):
+        vertices = np.asarray(ring)
+        edges = zip(vertices, np.roll(vertices, -1, axis=0))
+        for index, (c, d) in enumerate(edges):
+            if index % 64 == 0 and cancel():
+                raise ValueError(_t("中断しました。"))
+            v = d - c
+            crosses = (
+                (cross2(u, c - a) * cross2(u, d - a) < -1e-12)
+                & (cross2(v, a - c) * cross2(v, b - c) < -1e-12)
+                & ok
+            )
+            if policy.contact_m.get():
+                # Preserve the scalar hypot and both distance tolerances.
+                for i in np.flatnonzero(crosses):
+                    if _boundary_cross(a[i], b[i], c, d):
+                        ok[i] = False
+            else:
+                ok[crosses] = False
+    return ok
+
+
+def _triangles(tri, outer, holes, cancel=lambda: False):
+    starts = tri.reshape(-1, 2)
+    ends = np.roll(tri, -1, axis=1).reshape(-1, 2)
+    keep = (
+        inside_region(starts, outer, holes).reshape(-1, 3).all(axis=1)
+        & inside_region(tri.mean(axis=1), outer, holes)
+        & _segments(starts, ends, outer, holes, cancel).reshape(-1, 3).all(1)
+    )
+    for hole in holes:
+        pts = np.asarray(hole)
+        for pos, i in enumerate(np.flatnonzero(keep)):
+            if pos % 128 == 0 and cancel():
+                raise ValueError(_t("中断しました。"))
+            if in_polygon(pts, tri[i]).any():
+                keep[i] = False
+    return keep
+
+
 class Surface:
-    def __init__(self, data, opt, outer, holes):
+    def __init__(self, data, opt, outer, holes, cancel=lambda: False):
         xy, stats, *_ = data
         keep = point_masks(xy, opt, outer, holes)[0]
         self.xy = xy[keep]
@@ -138,7 +197,16 @@ class Surface:
         self.region = outer, holes
         if len(self.xy) < 3:
             raise ValueError(_t("領域内の有効座標が3点未満です。"))
-        self.tri = Delaunay(self.xy)
+        try:
+            self.tri = Delaunay(self.xy)
+        except QhullError:
+            raise ValueError(
+                bi(
+                    "有効点がほぼ一直線です。面状に分布した点が必要です。",
+                    "Cannot triangulate. "
+                    "Check collinear or degenerate points.",
+                )
+            ) from None
         self.tree = cKDTree(self.xy)
         verts = self.xy[self.tri.simplices]
         self.good = (
@@ -148,10 +216,14 @@ class Surface:
             <= opt.edge
         )
         if outer or holes:
-            for j in np.flatnonzero(self.good):
-                self.good[j] = triangle_in_region(verts[j], outer, holes)
+            good = np.flatnonzero(self.good)
+            for offset in range(0, len(good), 2048):
+                if cancel():
+                    raise ValueError(_t("中断しました。"))
+                ids = good[offset: offset + 2048]
+                self.good[ids] = _triangles(verts[ids], outer, holes, cancel)
 
-    def sample(self, q):
+    def sample(self, q, cancel=lambda: False):
         opt = self.cfg
         tri = self.tri
         j = tri.find_simplex(q)
@@ -176,9 +248,14 @@ class Surface:
             )
             valid = np.isfinite(d)
             if any(self.region):
-                for row, col in zip(*np.where(valid)):
-                    valid[row, col] = segment_in_region(
-                        q[ok[row]], self.xy[n[row, col]], *self.region
+                rows, cols = np.where(valid)
+                for offset in range(0, len(rows), 16384):
+                    if cancel():
+                        raise ValueError(_t("中断しました。"))
+                    block = slice(offset, offset + 16384)
+                    r, k = rows[block], cols[block]
+                    valid[r, k] = _segments(
+                        q[ok[r]], self.xy[n[r, k]], *self.region, cancel
                     )
             exact = (d[:, 0] < 1e-9) & valid[:, 0]
             out[ok[exact]] = self.z[n[exact, 0]]
@@ -210,26 +287,32 @@ def integrate(d, h, e):
     )
 
 
-def grid(data, opt, outer, holes):
+def grid(data, opt, outer, holes, cancel=lambda: False, tick=None):
     opt.validate()
-    surfaces = [Surface(v, opt, outer, holes) for v in data]
-    pts = (
-        np.asarray(outer) if outer else np.vstack([s.xy for s in surfaces])
-    )
+    surfaces = [Surface(v, opt, outer, holes, cancel) for v in data]
+    pts = np.asarray(outer) if outer else np.vstack([s.xy for s in surfaces])
     lo = np.floor((pts.min(axis=0) - opt.shift) / opt.h)
     hi = np.ceil((pts.max(axis=0) - opt.shift) / opt.h)
+    if not np.isfinite(hi - lo).all() or (hi - lo > 1000000).any():
+        raise GridLimit(_t("格子数が範囲外です（上限100万）。"))
     nx, ny = map(int, hi - lo)
     if nx * ny > 1000000 or min(nx, ny) < 1:
-        raise ValueError(_t("格子数が範囲外です（上限100万）。"))
+        raise GridLimit(_t("格子数が範囲外です（上限100万）。"))
     y, x = np.indices((ny, nx))
     q = (np.c_[x.ravel(), y.ravel()] + lo + 0.5) * opt.h + opt.shift
-    z = [
-        np.concatenate([
-            s.sample(part)[0]
-            for part in np.array_split(q, max(1, math.ceil(len(q) / 8192)))
-        ])
-        for s in surfaces
-    ]
+    z = []
+    for surface in surfaces:
+        values = np.empty(len(q))
+        for i in range(0, len(q), 8192):
+            if cancel():
+                raise ValueError(_t("中断しました。"))
+            values[i: i + 8192] = surface.sample(q[i: i + 8192], cancel)[0]
+            if tick:
+                tick(
+                    len(z) * len(q) + min(i + 8192, len(q)),
+                    len(surfaces) * len(q),
+                )
+        z.append(values)
     mask = inside_region(q, outer, holes)
     return q, (ny, nx), z, mask, surfaces
 
@@ -284,7 +367,7 @@ def run(
     cache=None,
     progress=lambda step: None,
 ):
-    progress(_t("入力検証"))
+    progress(Step(_t("入力検証"), 12))
     opt.validate()
     if bed_range is not None and (
         len(bed_range) != 2
@@ -298,13 +381,17 @@ def run(
         raise ValueError(_t("差分色範囲は正の有限値です。"))
     if depth_display:
         relative = True
+    if len(indices) != 2 or any(
+        not isinstance(i, (int, np.integer))
+        or isinstance(i, bool)
+        or i < 0
+        or i >= len(project.surveys)
+        for i in indices
+    ):
+        raise ValueError(_t("有効な入力番号を2件指定してください。"))
     surveys = [project.surveys[i] for i in indices]
     if surveys[0].sha256 == surveys[1].sha256:
         raise ValueError(_t("同じ入力を二重に指定しています。"))
-    if len(indices) != 2 or any(
-        i < 0 or i >= len(project.surveys) for i in indices
-    ):
-        raise ValueError(_t("有効な入力番号を2件指定してください。"))
     if surveys[0].datum != surveys[1].datum:
         raise ValueError(_t("高さ基準名が一致しません。"))
     outer, holes = project.outer, project.holes
@@ -329,17 +416,38 @@ def run(
             __version__,
             policy.zero.get(),
             policy.local.get(),
+            policy.contact_m.get(),
             tuple((s.sha256, s.datum, s.mode) for s in surveys),
             ref,
             json.dumps([project.origin, outer, holes]),
             replace(opt, epsilon=0),
         )
         hit = cache is not None and cache.get("key") == key
-        progress(_t("格子再利用") if hit else _t("面補間"))
+        progress(Step(_t("格子再利用") if hit else _t("面補間"), 16))
+        end = 28 if sensitivity else 44
+
+        def interpolation(start, stop, name):
+            def tick(done, total):
+                progress(
+                    Step(
+                        f"{name}  {done:,}/{total:,}",
+                        start + (stop - start) * done / total,
+                    )
+                )
+
+            return tick
+
         if hit:
             product, d = cache["product"], cache["delta"]
         else:
-            product = grid(data, opt, outer, holes)
+            product = grid(
+                data,
+                opt,
+                outer,
+                holes,
+                cancel,
+                interpolation(16, end, _t("面補間")),
+            )
             d = product[2][1] - product[2][0]
         q, shape, z, mask, surfaces = product
         rows = []
@@ -355,7 +463,9 @@ def run(
         table_hit = hit and cache.get("table_key") == table_key
         if cancel():
             raise ValueError(_t("中断しました。"))
+        skipped = []
         if table_hit:
+            skipped = deepcopy(cache.get("skipped", []))
             rows, shared, summary = deepcopy(cache["tables"])
         else:
             scenarios = [opt]
@@ -375,12 +485,12 @@ def run(
                     ]
                 )
             aligned = []
-            for number, cfg in enumerate(dict.fromkeys(scenarios), 1):
-                progress(
-                    _t("集計・感度分析 {0}/{1}").format(
-                        number, len(dict.fromkeys(scenarios))
-                    )
-                )
+            cases = list(dict.fromkeys(scenarios))
+            span = (46 - end) / len(cases)
+            for number, cfg in enumerate(cases, 1):
+                label = _t("集計・感度分析 {0}/{1}").format(number, len(cases))
+                begin = end + (number - 1) * span
+                progress(Step(label, begin))
                 if cancel():
                     raise ValueError(_t("中断しました。"))
                 condition = replace(cfg, epsilon=0)
@@ -389,7 +499,20 @@ def run(
                 elif condition in differences:
                     delta = differences[condition]
                 else:
-                    zz = grid(data, cfg, outer, holes)[2]
+                    try:
+                        zz = grid(
+                            data,
+                            cfg,
+                            outer,
+                            holes,
+                            cancel,
+                            interpolation(begin, begin + span, label),
+                        )[2]
+                    except GridLimit:
+                        skipped.append(
+                            dict(settings=asdict(cfg), reason="grid_size")
+                        )
+                        continue
                     delta = zz[1] - zz[0]
                     if (
                         cache is not None
@@ -437,9 +560,7 @@ def run(
                         ),
                         neither_m2=float(
                             (
-                                mask
-                                & ~np.isfinite(z[0])
-                                & ~np.isfinite(z[1])
+                                mask & ~np.isfinite(z[0]) & ~np.isfinite(z[1])
                             ).sum()
                             * opt.h**2
                         ),
@@ -453,7 +574,7 @@ def run(
                         ),
                     )
                 )
-        progress(_t("格子・集計出力"))
+        progress(Step(_t("格子・集計出力"), 46))
         table(path / "summary.csv", summary)
         table(path / "sensitivity.csv", rows)
         table(path / "same_support.csv", shared)
@@ -473,30 +594,44 @@ def run(
                 _t, ("堆積", "侵食", "閾値内", "対象外／欠測")
             )
             for i, (xy, geo, status) in enumerate(zip(q, ll, support)):
-                vals = [v[i] if np.isfinite(v[i]) else "" for v in (*z, d)]
-                w.writerow([
-                    i,
-                    *divmod(i, shape[1]),
-                    *xy,
-                    *geo,
-                    *vals,
-                    opt.h**2,
-                    status,
-                    (
-                        (
-                            positive
-                            if d[i] > opt.epsilon
-                            else negative if d[i] < -opt.epsilon else small
+                if i % 4096 == 0:
+                    if cancel():
+                        raise ValueError(_t("中断しました。"))
+                    progress(
+                        Step(
+                            f"{_t('格子・集計出力')}  {i:,}/{len(q):,}",
+                            46 + 9 * i / len(q),
                         )
-                        if status == 3
-                        else missing
-                    ),
-                ])
+                    )
+                vals = [v[i] if np.isfinite(v[i]) else "" for v in (*z, d)]
+                w.writerow(
+                    [
+                        i,
+                        *divmod(i, shape[1]),
+                        *xy,
+                        *geo,
+                        *vals,
+                        opt.h**2,
+                        status,
+                        (
+                            (
+                                positive
+                                if d[i] > opt.epsilon
+                                else negative
+                                if d[i] < -opt.epsilon
+                                else small
+                            )
+                            if status == 3
+                            else missing
+                        ),
+                    ]
+                )
         metadata = dict(
             depth_display=depth_display,
             bed_range=bed_range,
             delta_limit=delta_limit,
             selected_summary=summary[-1],
+            skipped_sensitivity=skipped,
             version=__version__,
             status=state,
             datum=surveys[0].datum,
@@ -538,4 +673,14 @@ def run(
         if cancel():
             raise ValueError(_t("中断しました。"))
         path.rename(destination)
+        if cache is not None:
+            cache.update(
+                key=key,
+                product=product,
+                delta=d,
+                differences=differences,
+                table_key=table_key,
+                tables=deepcopy((rows, shared, summary)),
+                skipped=deepcopy(skipped),
+            )
         return metadata, product, support

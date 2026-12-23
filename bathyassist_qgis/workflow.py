@@ -1,7 +1,7 @@
 """File contracts and transactions. Worker code has no project or GUI
 objects."""
 
-from .i18n import tr as _t
+from .i18n import tr as _t, bi
 import csv
 import datetime as dt
 import json
@@ -18,7 +18,7 @@ from .engine import policy
 from . import analysis as a
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.11.0"
+VERSION = "0.15.3"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -94,12 +94,18 @@ def water_info(path, zone):
 def describe(
     path, raw=False, zone="+09:00", clock=0, water=None, sound=False
 ):
+    return _describe(path, raw, zone, clock, water, sound)[0]
+
+
+def _describe(path, raw, zone, clock=0, water=None, sound=False):
+    """Return the public summary and, for ingest only, the same raw records."""
     tz = c.parse_timezone(zone)[0]
+    items = None
     if raw:
         items = c._read_raw_csv(Path(path), round(clock * 1000), tz, sound)[
             1
         ]
-        rows = [
+        rows = (
             dict(
                 latitude=y,
                 longitude=x,
@@ -109,7 +115,7 @@ def describe(
                 depth_valid=int(z > 0),
             )
             for _, y, x, z, _, o, t, _ in items
-        ]
+        )
     else:
         with Path(path).open(encoding="utf-8-sig", newline="") as f:
             r = csv.DictReader(f)
@@ -121,7 +127,8 @@ def describe(
                     _t("全件CSVの列・品質フラグを確認してください。")
                 )
             rows = list(r)
-    if not rows:
+    total = len(items) if raw else len(rows)
+    if not total:
         raise ValueError(_t("測点がありません。"))
     times = []
     original = []
@@ -200,14 +207,19 @@ def describe(
             int(arr.searchsorted(b) - arr.searchsorted(a, "right"))
             for a, b in water["gaps"]
         )
+    from collections import Counter
+    reasons = (Counter(items.reasons.values()) if raw else
+               Counter(r["coordinate_status"] for r in rows
+                       if r.get("coordinate_status") not in (None, "", "ok")))
     return dict(
+        coordinate_issues=dict(reasons),
         categories=categories,
         gap_rows=affected,
         raw=raw,
         **dates(times, tz),
         original=dates(original, tz),
         zone=zone,
-        total=len(rows),
+        total=total,
         gps=len(xy),
         duplicates=len(xy) - len(set(xy)),
         extent_lat_lon=(
@@ -221,20 +233,22 @@ def describe(
         usable=usable,
         missing_bed=missing,
         refs=sorted(refs),
-        missing_time=len(rows) - len(times),
+        missing_time=total - len(times),
         sha256=sha(path),
-    )
+    ), items
 
 
 def point_file(csvfile, path, cancel):
+    from .engine.observations import coordinates
+
     crs = osr.SpatialReference()
     crs.ImportFromEPSG(4326)
     crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
-    layer = ds.CreateLayer("soundings", crs, ogr.wkbPoint)
     with csvfile.open(encoding="utf-8-sig", newline="") as src:
         rows = csv.DictReader(src)
         names = rows.fieldnames
+        if not names:
+            raise ValueError(_t("測点がありません。"))
         types = []
         for k in names:
             typ = (
@@ -254,38 +268,39 @@ def point_file(csvfile, path, cancel):
                     else ogr.OFTString
                 )
             )
-            if layer.CreateField(ogr.FieldDefn(k, typ)):
-                raise ValueError(_t("属性列を保存できません。"))
             types.append(typ)
-        layer.StartTransaction()
-        for n, r in enumerate(rows, 1):
-            if n % 1000 == 1 and cancel():
-                raise ValueError(_t("中断"))
-            f = ogr.Feature(layer.GetLayerDefn())
-            for j, (k, t) in enumerate(zip(names, types)):
-                v = r[k]
-                if v in (None, ""):
-                    continue
-                if t == ogr.OFTInteger64:
-                    v = int(v)
-                if t == ogr.OFTReal:
-                    v = float(v)
-                    if not math.isfinite(v):
+        n = 0
+        with a._gpkg_writer(
+            path, "soundings", crs, ogr.wkbPoint, zip(names, types)
+        ) as layer:
+            for n, r in enumerate(rows, 1):
+                if n % 1000 == 1 and cancel():
+                    raise ValueError(_t("中断"))
+                f = ogr.Feature(layer.GetLayerDefn())
+                y, x, issue = coordinates(r["latitude"], r["longitude"])
+                r["latitude"], r["longitude"] = y, x
+                if issue != "ok" and r["gps_valid"] == "1":
+                    r["gps_valid"] = "0"
+                for j, (k, t) in enumerate(zip(names, types)):
+                    v = r[k]
+                    if v in (None, ""):
                         continue
-                f.SetField(j, v)
-            if r["gps_valid"] == "1" and r["latitude"] and r["longitude"]:
-                y, x = map(float, (r["latitude"], r["longitude"]))
-                if c._is_valid_xy(y, x):
+                    if t == ogr.OFTInteger64:
+                        v = int(v)
+                    if t == ogr.OFTReal:
+                        v = float(v)
+                        if not math.isfinite(v):
+                            continue
+                    f.SetField(j, v)
+                if r["gps_valid"] == "1":
                     g = ogr.Geometry(ogr.wkbPoint)
                     g.AddPoint_2D(x, y)
                     f.SetGeometry(g)
-            if layer.CreateFeature(f):
-                raise IOError(_t("測点の保存失敗"))
-        if layer.CommitTransaction():
-            raise IOError(_t("測点確定失敗"))
-    f = layer = ds = None
-    ds = ogr.Open(str(path))
-    if not ds or ds.GetLayer().GetFeatureCount() != n:
+                if layer.CreateFeature(f):
+                    raise IOError(_t("測点の保存失敗"))
+            if not n:
+                raise ValueError(_t("測点がありません。"))
+    if a._saved_count(path) != n:
         raise IOError(_t("測点の再読込失敗"))
 
 
@@ -298,7 +313,8 @@ def validate(root, derived=False):
     ):
         raise ValueError(_t("保存先・空き容量を確認してください。"))
     if not derived and any(
-        (x / "manifest.json").is_file() and x.name.startswith(("BathyAssist_", "RiverXS_"))
+        (x / "manifest.json").is_file()
+        and x.name.startswith(("BathyAssist_", "RiverXS_"))
         for x in (root, *root.parents)
     ):
         raise ValueError(
@@ -401,6 +417,7 @@ def reuse(beds, meta, opt, project, ref):
         sf.__version__,
         policy.zero.get(),
         policy.local.get(),
+        beds[0][1]["area"].get("boundary_contact_m", 0.0),
         tuple((s.sha256, s.datum, s.mode) for s in project.surveys),
         ref,
         json.dumps([project.origin, project.outer, project.holes]),
@@ -447,6 +464,7 @@ def run(
     if mode == "batch" and not water:
         raise ValueError(_t("水位Excelが必要です。"))
     revision = kw.pop("revision05", None)
+    review = kw.pop("qc_review", None)
     m = dict(
         allow_zero=policy.zero.get(),
         inside_only=policy.local.get(),
@@ -478,12 +496,12 @@ def run(
         stage = Path(tmp) / "result"
         stage.mkdir()
         if raw:
-            progress(_t("水位補正"))
+            progress(sf.Step(_t("水位補正"), 1))
             m.update(
                 correction=opts,
-                engine="3.1.19",
+                engine="3.1.19" if opts["version"] else "3.1.16",
                 water_method=(
-                    ("linear" if opts["version"] == 1 else "previous")
+                    ("previous" if opts["version"] == 2 else "linear")
                     if water
                     else "time-only"
                 ),
@@ -494,10 +512,18 @@ def run(
             files = paths
         if cancel():
             raise ValueError(_t("中断"))
+        if review is not None:
+            if mode != "import" or len(paths) != 1:
+                raise ValueError(_t("入力変更を検出"))
+            from .review import split
+
+            files, m["review"] = split(
+                paths[0], stage, review, hashes[0], cancel
+            )
         full = []
         labels = []
         for i, p in enumerate(files or paths):
-            progress(_t("全件スナップショット"))
+            progress(sf.Step(_t("全件スナップショット"), 5+6*i/len(files or paths)))
             item = describe(p, not files, zone, opts.get("clock", 0))
             tag = item["date"].replace("-", "")
             labels.append(tag)
@@ -516,7 +542,7 @@ def run(
                     raise ValueError(_t("CSVが処理中に変更されました。"))
                 full.append(dst)
                 item["csv"] = dst.relative_to(stage).as_posix()
-                if raw or mode in ("import", "demo"):
+                if item["gps"] and (raw or mode in ("import", "demo")):
                     gp = sub / (tag + "_points.gpkg")
                     point_file(dst, gp, cancel)
                     item["points"] = gp.relative_to(stage).as_posix()
@@ -532,6 +558,7 @@ def run(
                 cancel=cancel,
                 progress=progress,
                 persist=True,
+                zone=zone,
                 **kw,
             )
             m["area"] = meta
@@ -544,6 +571,7 @@ def run(
                         m["grid"] = "area/" + new.name
                     if f.name == "sections.csv":
                         m["sections"] = "area/" + new.name
+        progress(sf.Step(bi("保存内容の確認", "Verifying output"), 98))
         if hashes != [sha(p) for p in paths] or (
             water and m["water"]["sha256"] != sha(water)
         ):
@@ -582,28 +610,80 @@ def run(
             raise ValueError(_t("中断"))
         if dest.exists() or dest.is_symlink():
             raise ValueError(_t("保存先の衝突"))
-        if cancel():
-            raise ValueError(_t("中断"))
         stage.rename(dest)
     return dest, m
 
 
 @policy.scoped
 def ingest(
-    parent, path, role, zone, cancel=lambda: False, method="unknown"
+    parent,
+    path,
+    role,
+    zone,
+    cancel=lambda: False,
+    method="unknown",
+    mapping=None,
+    expected=None,
 ):
     """Stage immutable raw or water originals and a read-only GIS view."""
     root = validate(parent)
     path = Path(path)
+    if role not in ("raw", "water"):
+        raise ValueError(_t("入力変更を検出"))
+    source_path = path
+    source_hash = expected if mapping is not None else sha(path)
+    if not source_hash or (expected is not None and expected != source_hash):
+        raise ValueError(_t("入力変更を検出"))
     stamp_id = uuid.uuid4().hex[:10]
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
         raw = role == "raw"
-        info = describe(path, True, zone) if raw else water_info(path, zone)
+        audit = {}
+        if mapping is not None:
+            from .import_tools import normalize
+            if (mapping["type"] == "csv") != raw:
+                raise ValueError(_t("入力変更を検出"))
+            original = stage / ("original" + path.suffix.lower())
+            if path.suffix.lower() not in (".csv", ".zip", ".xlsx"):
+                raise ValueError(_t("入力変更を検出"))
+            shutil.copyfile(path, original)
+            if (
+                not expected
+                or sha(original) != expected
+                or sha(path) != expected
+            ):
+                raise ValueError(_t("入力変更を検出"))
+            path = Path(tmp) / ("normalized.csv" if raw else "normalized.xlsx")
+            audit = dict(
+                mapping=mapping,
+                original=original.name,
+                original_sha256=expected,
+                conversion=normalize(original, path, mapping, zone, cancel),
+            )
+            if cancel():
+                raise ValueError(_t("中断"))
+        else:
+            # Snapshot before parsing so metadata and
+            # geometry see identical bytes.
+            path = Path(tmp) / ("snapshot.csv" if raw else "snapshot.xlsx")
+            shutil.copyfile(source_path, path)
+            if sha(path) != source_hash:
+                raise ValueError(_t("取込中の変更"))
+        if raw:
+            info, items = _describe(path, True, zone)
+        else:
+            info = water_info(path, zone)
+        if raw and mapping is not None:
+            # Invalid numbers are blanked in the normalized CSV. Report the
+            # original reasons without ever writing those strings as numbers.
+            issues = audit["conversion"].pop("coordinate_issues")
+            if sum(issues.values()) != info["total"] - info["gps"]:
+                raise ValueError(_t("入力変更を検出"))
+            info["coordinate_issues"] = issues
         tag = info["date"].replace("-", "")
         src = stage / (tag + ("_sonar.csv" if raw else "_water.xlsx"))
-        shutil.copyfile(path, src)
+        path.rename(src)
         if sha(src) != info["sha256"]:
             raise ValueError(_t("取込中の変更"))
         gp = stage / (tag + "_" + role + ".gpkg")
@@ -617,30 +697,35 @@ def ingest(
                     " temperature_c time_unix_ms time_aligned_unix_ms"
                     " time_local gps_valid".split()
                 )
-                for row in c._read_raw_csv(src, 0, tz)[1]:
+                for i, row in enumerate(items):
+                    if i % 1024 == 0 and cancel():
+                        raise ValueError(_t("中断"))
                     wr.writerow([*row, int(c._is_valid_xy(*row[1:3]))])
+            del items
             point_file(flat, gp, cancel)
             flat.unlink()
         else:
             rows = c.read_water_xlsx(src, tz=tz, time_col=col)
-            ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(gp))
-            layer = ds.CreateLayer("water", None, ogr.wkbNone)
             fields = [
                 ("time_unix_ms", ogr.OFTInteger64),
                 (col, ogr.OFTString),
                 ("upstream_level_m", ogr.OFTReal),
                 ("water_level_el_m", ogr.OFTReal),
             ]
-            for k, t in fields:
-                layer.CreateField(ogr.FieldDefn(k, t))
-            for row in rows:
-                f = ogr.Feature(layer.GetLayerDefn())
-                for k, t in fields:
-                    if row[k] is not None:
-                        f.SetField(k, row[k])
-                if layer.CreateFeature(f):
-                    raise IOError(_t("観測表の保存失敗"))
-            f = layer = ds = None
+            with a._gpkg_writer(
+                gp, "water", None, ogr.wkbNone, fields
+            ) as layer:
+                for i, row in enumerate(rows):
+                    if i % 1000 == 0 and cancel():
+                        raise ValueError(_t("中断"))
+                    f = ogr.Feature(layer.GetLayerDefn())
+                    for k, t in fields:
+                        if row[k] is not None:
+                            f.SetField(k, row[k])
+                    if layer.CreateFeature(f):
+                        raise IOError(_t("観測表の保存失敗"))
+            if a._saved_count(gp) != len(rows):
+                raise IOError(_t("観測表の保存失敗"))
         m = dict(
             role=role,
             method=method,
@@ -654,13 +739,16 @@ def ingest(
             source=src.name,
             view=gp.name,
             info=info,
-            files={src.name: sha(src), gp.name: sha(gp)},
+            files={x.name: sha(x) for x in stage.iterdir() if x.is_file()},
+            **audit,
         )
         a.save(stage / "manifest.json", m)
         (stage / "manifest.sha256").write_text(
             sha(stage / "manifest.json"), encoding="ascii"
         )
         dest = root / ("BathyAssist_" + tag + "_" + stamp_id)
+        if sha(source_path) != source_hash:
+            raise ValueError(_t("取込中の変更"))
         if dest.exists() or dest.is_symlink():
             raise ValueError(_t("保存先重複"))
         if cancel():

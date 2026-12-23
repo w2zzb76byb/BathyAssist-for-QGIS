@@ -1,7 +1,9 @@
-from .i18n import tr as _t
+from .i18n import tr as _t, bi
+from contextlib import contextmanager
 import json
 import csv
 import shutil
+import struct
 import tempfile
 import uuid
 from pathlib import Path
@@ -73,14 +75,95 @@ def correct(
     return [corrected[core.sha_file(p)] for p in paths]
 
 
-def write_cells(path, product, origin, h, support, cancel):
+@contextmanager
+def _gpkg_writer(path, name, crs, geometry, fields):
+    """Check GDAL return codes even when the host disables GDAL exceptions."""
+    error = bi(
+        "GeoPackageに保存できません。空き容量と書込権限を確認してください。",
+        "Cannot save GeoPackage. Check disk space and write permission.",
+    )
+    driver = ogr.GetDriverByName("GPKG")
+    if driver is None:
+        raise IOError(error)
+    ds = driver.CreateDataSource(str(path))
+    if ds is None:
+        raise IOError(error)
+    layer = None
+    try:
+        # Create the index on the new empty cells table. The GeoPackage
+        # driver can now maintain it during the same insert transaction
+        # instead of doing a separate full rebuild when the file closes.
+        cells = name == "cells" and geometry == ogr.wkbPolygon
+        if cells:
+            layer = ds.CreateLayer(
+                name, crs, geometry, options=["SPATIAL_INDEX=NO"]
+            )
+        else:
+            layer = ds.CreateLayer(name, crs, geometry)
+        if layer is None:
+            raise IOError(error)
+        for field, kind in fields:
+            if layer.CreateField(ogr.FieldDefn(field, kind)) != 0:
+                raise IOError(error)
+        # Materialize the table before starting a rollback-capable write.
+        if layer.SyncToDisk() != 0:
+            raise IOError(error)
+        if cells:
+            result = ds.ExecuteSQL(
+                "SELECT CreateSpatialIndex('cells','geom')"
+            )
+            if result is None:
+                raise IOError(error)
+            try:
+                row = result.GetNextFeature()
+                if row is None or row.GetField(0) != 1:
+                    raise IOError(error)
+            finally:
+                ds.ReleaseResultSet(result)
+        if layer.StartTransaction() != 0:
+            raise IOError(error)
+        committed = False
+        try:
+            yield layer
+            if layer.CommitTransaction() != 0:
+                raise IOError(error)
+            committed = True
+        finally:
+            if not committed and layer.RollbackTransaction() != 0:
+                raise IOError(error)
+    finally:
+        # Drop the owning dataset before cleanup of the staging directory.
+        layer = ds = None
+
+
+def _saved_count(path):
+    ds = ogr.Open(str(path))
+    try:
+        if ds is None or ds.GetLayerCount() != 1:
+            raise IOError(bi("GeoPackage再読込失敗", "Cannot reopen GeoPackage."))
+        count = ds.GetLayer().GetFeatureCount()
+        if count < 0:
+            raise IOError(bi("件数を確認できません。", "Cannot verify feature count."))
+        return count
+    finally:
+        ds = None
+
+
+def _rings(ll):
+    """Pack little-endian OGC WKB polygons, one closed five-point ring."""
+    block = np.empty(len(ll), dtype=[("header", "S13"), ("xy", "<f8", (5, 2))])
+    block["header"] = struct.pack("<BIII", 1, 3, 1, 5)
+    block["xy"][:, :4] = ll[:, :, ::-1]
+    block["xy"][:, 4] = ll[:, 0, ::-1]
+    return block
+
+
+def write_cells(path, product, origin, h, support, cancel, progress=None):
     q, shape, z, mask, _ = product
     ny, nx = shape
     crs = osr.SpatialReference()
     crs.ImportFromEPSG(4326)
     crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
-    layer = ds.CreateLayer("cells", crs, ogr.wkbPolygon)
     names = [
         "id",
         "east_m",
@@ -91,52 +174,57 @@ def write_cells(path, product, origin, h, support, cancel):
         "delta_m",
         "support",
     ]
-    for name in names:
-        layer.CreateField(
-            ogr.FieldDefn(
-                name,
-                (
-                    ogr.OFTInteger
-                    if name in ("id", "support")
-                    else ogr.OFTReal
-                ),
+    fields = [
+        (name, ogr.OFTInteger if name in ("id", "support") else ogr.OFTReal)
+        for name in names
+    ]
+    with _gpkg_writer(path, "cells", crs, ogr.wkbPolygon, fields) as layer:
+        values = [*z, z[1] - z[0]] if len(z) == 2 else z
+        definition = layer.GetLayerDefn()
+        total = len(q)
+        for start in range(0, total, 4096):
+            if cancel():
+                raise ValueError(_t("中断"))
+            block = q[start: start + 4096]
+            vertices = (
+                block[:, None, :]
+                + np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * h / 2
             )
-        )
-    layer.StartTransaction()
-    values = [*z, z[1] - z[0]] if len(z) == 2 else z
-    for start in range(0, len(q), 4096):
+            ll = sf.geographic(vertices.reshape(-1, 2), origin).reshape(
+                -1, 4, 2
+            )
+            geometries = _rings(ll)
+            rows = np.column_stack([
+                block, np.full(len(block), h*h),
+                *(v[start:start+len(block)] for v in values),
+            ])
+            finite = np.isfinite(rows).tolist()
+            for offset, row in enumerate(rows.tolist()):
+                i = start + offset
+                if offset % 512 == 0 and cancel():
+                    raise ValueError(_t("中断"))
+                poly = ogr.CreateGeometryFromWkb(geometries[offset].tobytes())
+                f = ogr.Feature(definition)
+                if poly is None or f.SetGeometry(poly) != 0:
+                    raise IOError(_t("格子の保存に失敗"))
+                f.SetField(0, i)
+                for j, (v, valid) in enumerate(zip(row, finite[offset]), 1):
+                    if valid:
+                        f.SetField(j, v)
+                f.SetField(7, int(support[i]))
+                if layer.CreateFeature(f) != 0:
+                    raise IOError(_t("格子の保存に失敗"))
+            if progress:
+                count = start + len(block)
+                progress(sf.Step(
+                    f'{_t("GIS格子を保存")}  {count:,}/{total:,}',
+                    62 + 33*count/total,
+                ))
         if cancel():
             raise ValueError(_t("中断"))
-        block = q[start: start + 4096]
-        vertices = (
-            block[:, None, :]
-            + np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * h / 2
-        )
-        ll = sf.geographic(vertices.reshape(-1, 2), origin).reshape(
-            -1, 4, 2
-        )
-        for i, points in enumerate(ll, start):
-            ring = ogr.Geometry(ogr.wkbLinearRing)
-            for lat, lon in points:
-                ring.AddPoint_2D(lon, lat)
-            ring.CloseRings()
-            poly = ogr.Geometry(ogr.wkbPolygon)
-            poly.AddGeometry(ring)
-            f = ogr.Feature(layer.GetLayerDefn())
-            f.SetGeometry(poly)
-            for name, v in zip(
-                names, [i, *q[i], h * h, *[a[i] for a in values]]
-            ):
-                if np.isfinite(v):
-                    f.SetField(name, int(v) if name == "id" else float(v))
-            f.SetField("support", int(support[i]))
-            if layer.CreateFeature(f) != 0:
-                raise IOError(_t("格子の保存に失敗"))
-    if layer.CommitTransaction() != 0:
-        raise IOError(_t("格子の確定に失敗"))
-    f = layer = ds = None
-    ds = ogr.Open(str(path))
-    if not ds or ds.GetLayer().GetFeatureCount() != len(q):
+        if progress:
+            progress(sf.Step(bi("格子の保存確認", "Checking grid"), 96))
+    if _saved_count(path) != len(q):
         raise IOError(_t("格子再読込に失敗"))
 
 
@@ -156,7 +244,9 @@ def compute(
     persist=False,
     beds=None,
     normalize_edges=False,
+    zone="+09:00",
 ):
+    from .engine.correction19 import parse_timezone
     surveys = []
     for i, p in enumerate(paths):
         with Path(p).open(encoding="utf-8-sig", newline="") as stream:
@@ -164,7 +254,7 @@ def compute(
         if len(set(header)) != len(header):
             raise ValueError(_t("CSV見出しが重複しています。"))
         if "depth_ref_m" in header:
-            survey = core.load_survey(p, "area")
+            survey = core.load_survey(p, "area", tz=parse_timezone(zone)[0])
         else:
             with Path(p).open(encoding="utf-8-sig", newline="") as stream:
                 coords = []
@@ -279,7 +369,13 @@ def compute(
     else:
         data = sf.read_area(surveys[0], origin)
         with sf.policy.boundary_contact(contact_m):
-            product = sf.grid([data], opt, outer, holes)
+            progress(sf.Step(_t("面補間"), 16))
+            product = sf.grid(
+                [data], opt, outer, holes, cancel,
+                lambda n, total: progress(sf.Step(
+                    _t("面補間") + f"  {n:,}/{total:,}", 16+38*n/total,
+                )),
+            )
         support = np.where(
             product[3], np.isfinite(product[2][0]).astype(int), -1
         )
@@ -301,7 +397,7 @@ def compute(
                 )
             ],
         )
-    progress(_t("GIS格子を保存"))
+    progress(sf.Step(bi("支持領域の診断", "Checking support"), 55))
     z = product[2]
     allz = np.concatenate(z)
     if not np.isfinite(allz).any():
@@ -315,7 +411,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.11.0",
+        plugin_version="0.15.3",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",
@@ -335,7 +431,7 @@ def compute(
         diagnostics(folder, meta, product, surveys, cancel)
     from .boundary_audit import inspect
 
-    progress(_t("格子境界を診断"))
+    progress(sf.Step(_t("格子境界を診断"), 59))
     from .support_classes import classify, entries
 
     if not np.array_equal(support, classify(product[3], z)):
@@ -347,8 +443,9 @@ def compute(
         np.savez(
             folder / "surface.npz", xy=product[0], mask=product[3], z=z
         )
+    progress(sf.Step(_t("GIS格子を保存"), 62))
     write_cells(
-        folder / "grid.gpkg", product, origin, opt.h, support, cancel
+        folder / "grid.gpkg", product, origin, opt.h, support, cancel, progress
     )
     if profiles:
         with (folder / "sections.csv").open(

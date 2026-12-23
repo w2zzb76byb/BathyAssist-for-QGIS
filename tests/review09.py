@@ -11,14 +11,15 @@ from warnings import catch_warnings, simplefilter
 from zipfile import ZipFile, ZIP_DEFLATED
 
 import numpy as np
-from qgis.core import (
-    Qgis, QgsApplication, QgsFeature, QgsGeometry, QgsProject
-)
+from qgis.core import Qgis, QgsApplication, QgsFeature, QgsGeometry, QgsProject
 from qgis.PyQt.QtWidgets import QMainWindow
 
 from bathyassist_qgis import classFactory, workflow
 from bathyassist_qgis.engine import (
-    correction16, correction19, safe_xlsx, surface
+    correction16,
+    correction19,
+    safe_xlsx,
+    surface,
 )
 
 
@@ -64,8 +65,11 @@ def water_checks(engine):
     relative = parts[rels].replace(sheet, "worksheets/sheet1.xml")
     assert read(package({**parts, rels: relative})) == expected
     for part in (
-        "xl/workbook.xml", rels, "xl/sharedStrings.xml",
-        "xl/styles.xml", sheet[1:],
+        "xl/workbook.xml",
+        rels,
+        "xl/sharedStrings.xml",
+        "xl/styles.xml",
+        sheet[1:],
     ):
         xml = parts[part]
         # A harmless DTD alone must be enough for rejection.
@@ -74,8 +78,12 @@ def water_checks(engine):
         reject(lambda: read(package({**parts, part: dtd})), "XML")
         reject(lambda: read(package({**parts, part: "<broken>"})), "XML")
         reject(lambda: read(package(parts, duplicate=part)), "XML")
-    for uri in ("../sheet.xml", "/xl/worksheets/../sheet1.xml",
-                "//other/sheet.xml", "https://example.invalid/tab.xml"):
+    for uri in (
+        "../sheet.xml",
+        "/xl/worksheets/../sheet1.xml",
+        "//other/sheet.xml",
+        "https://example.invalid/tab.xml",
+    ):
         changed = parts[rels].replace(sheet, uri)
         reject(lambda: read(package({**parts, rels: changed})), "XML")
     external = parts[rels].replace(
@@ -83,13 +91,19 @@ def water_checks(engine):
     )
     reject(lambda: read(package({**parts, rels: external})), "XML")
     for name, limit in (
-        ("PART_LIMIT", 16), ("TOTAL_LIMIT", 512),
-        ("MAX_PARTS", 2), ("NODE_LIMIT", 1), ("DEPTH_LIMIT", 1),
+        ("PART_LIMIT", 16),
+        ("TOTAL_LIMIT", 512),
+        ("MAX_PARTS", 2),
+        ("NODE_LIMIT", 1),
+        ("DEPTH_LIMIT", 1),
     ):
         with patch.object(safe_xlsx, name, limit):
             reject(lambda: read(package(parts)), "上限")
-    for zone, field in (("JST", "time_jst"), ("KST", "time_kst"),
-                        ("UTC+09:00 (KST)", "time_kst")):
+    for zone, field in (
+        ("JST", "time_jst"),
+        ("KST", "time_kst"),
+        ("UTC+09:00 (KST)", "time_kst"),
+    ):
         tz, label, col = engine.parse_timezone(zone)
         assert label == "UTC+09:00" and col == field
         assert [r["time_unix_ms"] for r in read(package(parts), tz, col)] == [
@@ -110,9 +124,9 @@ def grid_checks(root):
         for k in ("A", "B")
     ]
     project = SimpleNamespace(
-        surveys=surveys, origin=[10., -150.], outer=[], holes=[]
+        surveys=surveys, origin=[10.0, -150.0], outer=[], holes=[]
     )
-    xy = np.array([[0., 0.], [1., 0.], [0., 1.], [1., 1.]])
+    xy = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     mask = np.ones(4, dtype=bool)
 
     def bed(index, coords=xy, valid=mask, shape=(2, 2)):
@@ -121,23 +135,34 @@ def grid_checks(root):
         heights[0, ~valid] = np.nan
         np.savez(root / name, z=heights, xy=coords, mask=valid)
         area = dict(
-            datum="test", reference_m=5., origin=project.origin,
-            outer=[], holes=[], gis_crs="EPSG:4326", shape=shape,
-            engine_version=surface.__version__, settings=asdict(opt),
-            inputs=[dict(sha256=surveys[index].sha256, used_unique=4)]
+            datum="test",
+            reference_m=5.0,
+            origin=project.origin,
+            outer=[],
+            holes=[],
+            gis_crs="EPSG:4326",
+            shape=shape,
+            engine_version=surface.__version__,
+            settings=asdict(opt),
+            inputs=[dict(sha256=surveys[index].sha256, used_unique=4)],
         )
-        return root, dict(
-            area=area, cache=name, files={name: workflow.sha(root / name)}
-        ), 0
+        return (
+            root,
+            dict(
+                area=area, cache=name, files={name: workflow.sha(root / name)}
+            ),
+            0,
+        )
 
     first = bed(0)
 
     def use(other):
-        return workflow.reuse([first, other], None, opt, project, 5.)
+        return workflow.reuse([first, other], None, opt, project, 5.0)
 
     np.testing.assert_equal(use(bed(1))["delta"], np.ones(4))
     for changes in (
-        dict(shape=(1, 4)), dict(coords=xy + 0.01),
+        dict(shape=(1, 4)),
+        dict(coords=xy + 0.01),
         dict(valid=np.array([True, False, True, True])),
     ):
         reject(lambda: use(bed(1, **changes)), "格子範囲・位置")
