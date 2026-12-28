@@ -5,8 +5,14 @@ from pathlib import Path
 from qgis.PyQt.QtCore import Qt, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
-    QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QStyle, QVBoxLayout,
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QStyle,
+    QVBoxLayout,
 )
 
 from .i18n import bi, tr as _t
@@ -30,7 +36,9 @@ def _open(folder, name=None):
             target = folder / name
             header = _HEADERS.get(target.suffix)
             if (
-                not header or target.is_symlink() or not target.is_file()
+                not header
+                or target.is_symlink()
+                or not target.is_file()
                 or target.resolve(strict=True).parent != folder.resolve()
             ):
                 return False
@@ -39,7 +47,8 @@ def _open(folder, name=None):
                     return False
         url = QUrl.fromLocalFile(str(target))
         return (
-            url.isLocalFile() and not url.host()
+            url.isLocalFile()
+            and not url.host()
             and QDesktopServices.openUrl(url)
         )
     except (OSError, RuntimeError, ValueError):
@@ -48,28 +57,36 @@ def _open(folder, name=None):
 
 def buttons(parent, folder, stem, error, png_only=False):
     """Share the same explicit actions with the layout notification bar."""
+
     def activate(ext):
         name = stem() + ext if ext else None
         if _open(folder, name):
             return
         if ext:
-            error(bi(
-                "開けませんでした。保存先でファイルと既定のアプリを確認してください。",
-                "Could not open the file. Check the folder and default app.",
-            ))
+            error(
+                bi(
+                    "開けませんでした。保存先でファイルと既定のアプリを確認してください。",
+                    "Could not open the file. Check the folder and default "
+                    "app.",
+                )
+            )
         else:
-            error(bi(
-                "保存先を開けませんでした。フォルダの場所をご確認ください。",
-                "Could not open the folder. Check its location.",
-            ))
+            error(
+                bi(
+                    "保存先を開けませんでした。フォルダの場所をご確認ください。",
+                    "Could not open the folder. Check its location.",
+                )
+            )
 
     actions = []
     if not png_only:
         actions.append((bi("PDFを開く", "Open PDF"), ".pdf"))
-    actions.extend([
-        (bi("画像を開く（PNG）", "Open image (PNG)"), ".png"),
-        (_t("保存先を開く"), ""),
-    ])
+    actions.extend(
+        [
+            (bi("画像を開く（PNG）", "Open image (PNG)"), ".png"),
+            (_t("保存先を開く"), ""),
+        ]
+    )
     for text, suffix in actions:
         button = QPushButton(text, parent)
         button.setAutoDefault(False)
@@ -79,8 +96,17 @@ def buttons(parent, folder, stem, error, png_only=False):
         yield button
 
 
-def saved(parent, title, folder, items, *, summary="", warning="",
-          png_only=False):
+def saved(
+    parent,
+    title,
+    folder,
+    items,
+    *,
+    summary="",
+    warning="",
+    png_only=False,
+    comparison=False,
+):
     """Replace a path-only message. Items are (caption, generated stem)."""
     dialog = QDialog(parent)
     dialog.setObjectName("bathyassist_outputs")
@@ -106,9 +132,11 @@ def saved(parent, title, folder, items, *, summary="", warning="",
     if warning:
         row = QHBoxLayout()
         icon = QLabel(dialog)
-        icon.setPixmap(dialog.style().standardIcon(
-            QStyle.StandardPixmap.SP_MessageBoxWarning
-        ).pixmap(24, 24))
+        icon.setPixmap(
+            dialog.style()
+            .standardIcon(QStyle.StandardPixmap.SP_MessageBoxWarning)
+            .pixmap(24, 24)
+        )
         row.addWidget(icon)
         row.addWidget(label(warning), 1)
         layout.addLayout(row)
@@ -161,6 +189,24 @@ def saved(parent, title, folder, items, *, summary="", warning="",
     row = QHBoxLayout()
     for button in buttons(dialog, folder, stem, show_error, png_only):
         row.addWidget(button)
+    if comparison:
+
+        def open_comparison():
+            if not _open(Path(folder) / "comparison"):
+                show_error(
+                    bi(
+                        "保存先の comparison フォルダを確認してください。",
+                        "Check the comparison folder.",
+                    )
+                )
+
+        stats = QPushButton(
+            bi("比較統計のフォルダを開く", "Open comparison folder"), dialog
+        )
+        stats.setObjectName("openComparison")
+        stats.setAutoDefault(False)
+        stats.clicked.connect(open_comparison)
+        row.addWidget(stats)
     row.addStretch()
     close = QPushButton(_t("閉じる"), dialog)
     close.clicked.connect(dialog.accept)

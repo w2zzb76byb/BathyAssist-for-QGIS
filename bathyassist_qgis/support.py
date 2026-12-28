@@ -23,7 +23,7 @@ def record(error):
     if system not in ("Linux", "Windows", "Darwin"):
         system = "Other"
     return (
-        f"{code} BathyAssist 0.15.3 OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
+        f"{code} BathyAssist 0.21.0 OS={system} QGIS={Qgis.QGIS_VERSION_INT}"
         f" Qt={QT_VERSION_STR}"
         f" Python={sys.version_info.major}.{sys.version_info.minor}"
     )

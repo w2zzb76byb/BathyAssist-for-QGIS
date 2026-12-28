@@ -1,3 +1,4 @@
+from .fonts import label_font
 from math import floor, log10, isclose, isfinite
 
 from . import survey_time as st
@@ -23,7 +24,7 @@ from qgis.core import (
     QgsCoordinateTransform,
 )
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QColor, QFont
+from qgis.PyQt.QtGui import QColor
 from .support_classes import CLASSES
 from .boundary_audit import _shown
 
@@ -90,7 +91,7 @@ def styled(path, field, title, limits, colors):
 def label(layout, x, y, w, h, text, size=9, bg=None, bold=False):
     item = QgsLayoutItemLabel(layout)
     item.setText(text)
-    font = QFont("Noto Sans CJK JP", size)
+    font = label_font(size)
     font.setBold(bold)
     fmt = QgsTextFormat()
     fmt.setFont(font)
@@ -155,7 +156,7 @@ def common_scale(layout, frames):
     bar.setBoxContentSpace(.15)
     bar.setLabelBarSpace(.5)
     fmt = QgsTextFormat()
-    fmt.setFont(QFont("Noto Sans CJK JP", 9))
+    fmt.setFont(label_font(9))
     fmt.setSize(9)
     bar.setTextFormat(fmt)
     # Fit the native item including labels above the basemap footer.
@@ -172,9 +173,15 @@ def common_scale(layout, frames):
     width = bar.sizeWithUnits().width()
     bar.attemptMove(QgsLayoutPoint(288 - width, 188.5))
     title = label(
-        layout, 288 - width, 184, width, 4.5,
+        layout, 224, 184, 64, 4.5,
         bi("縮尺（4図共通）", "Scale for all four maps"), 8, bold=True,
     )
+    for size in (7.5, 7, 6.5):
+        if title.sizeForText().width() <= title.rect().width():
+            break
+        text_format = title.textFormat()
+        text_format.setSize(size)
+        title.setTextFormat(text_format)
     title.setId("four-scale-title")
     title.setHAlign(Qt.AlignmentFlag.AlignHCenter)
     title.setVAlign(Qt.AlignmentFlag.AlignVCenter)
@@ -495,7 +502,7 @@ def profile_charts(folder, meta, source=None):
             image.fill(QColor("white"))
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            font = QFont("Noto Sans CJK JP")
+            font = label_font(10)
             font.setPixelSize(24)
             painter.setFont(font)
             painter.drawText(

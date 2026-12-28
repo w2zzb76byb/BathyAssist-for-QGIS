@@ -1,5 +1,52 @@
 # BathyAssist for QGIS
 
+## 0.21.0 · Experimental
+
+- 「BathyAssist について」に使い方、GitHub Issues、環境情報のコピーを追加。
+- Added guide and issue links and a local environment copy button to About.
+
+- 「05」で通常の保存後に全成果物または集計のみのZIPと日英の解析ガイドを作成。反復比較でコロンが1個の時刻を受け付け、測線と時間帯の不一致を案内。測線ラベルのフォントを環境から選択。
+- Add opt-in local section ZIPs, a reduced summary and an optional AI reading guide. Accept partial clock separators, distinguish missing samples from disjoint support, select installed label fonts and reduce temporary arrays during CSV loading and repeat analysis.
+- Upgrades from 0.15.3 include survey planning, support diagnostics, repeat comparisons, statistics and optional detection limits. Keep backups and re-import originals in a new project. Reduced ZIPs work both with and without a detection limit.
+- 0.15.3からの更新には計画測線、支持診断、反復比較、差分統計、検出限界を含みます。検出限界がオフでも集計版を保存できます。旧版と原本を保管し、新規プロジェクトで再登録してください。
+
+## 0.20.0 · Experimental
+
+- 横断面と河床面の最小検出限界、差の範囲、適用前後の積算、5段階の感度分析を追加。閾値は仮定で、実際の河床変動を保証しません。
+- 反復の開始と終了を明示。左揃えに統一し、数字6桁とコロン付きの時刻に対応。重複時の案内と横断面図を改善。
+- Optional minLoD and threshold sensitivity on common support. New section charts, surface classes, time entry and layout improvements. See MINLOD.md.
+
+## 0.19.0 · Experimental
+
+- 確定比較・同日反復比較に、共通区間の長さで重み付けした相関・標高差と横離隔の診断、図とCSV出力を追加。独立した精度検証には別途基準点が必要。
+- 計算ボタンを固定し、不要な入力欄を非表示に変更。統合測線と計画測線の表示を明確化。偏在率の注意表示を調整可能に。
+- Added length-weighted differences, a repeat-window workflow, sampling alerts and comparison charts. Clarified plan labels and pinned Calculate. See COMPARISON.md.
+
+## 0.18.0 · Experimental
+
+- 確定保存の連打を防ぎ、重複確認と完了通知、保存先・横断面解析へのボタンを追加。解析方法に応じ入力欄と適用半幅を表示。
+- 共通投影範囲、最短共通長、測線別の自動半幅と上下限を追加。日別の採用見込み・偏在・帯の重なりを表示。共通投影外を破線で示し、背景出典付きのPNGを保存可能に。
+- Added save receipts and duplicate checks, method-specific profile inputs, common length rules, bounded widths per section, daily position diagnostics and plan PNG export. See PLAN.md for sampling and support limits.
+
+## 0.17.0 · Experimental
+
+- 「計画条件で比較」に背景レイヤと透明度、測点重ね合わせ、間隔・測線長の寸法、ズーム・移動・全体表示、比較表と連動する強調表示を追加。
+- 表示操作は原データと計画の数値を変更しません。背景は初期状態でオフ。計算方法は0.16.1から変更していません。
+- Interactive plan view with opt-in project background, transparency, selectable sounding overlays, dimensions, navigation and linked table selection. Calculations unchanged.
+
+## 0.16.1 · Experimental
+
+- 05「研究断面・単日と比較」で比較の両日から生測深点を除外し、水位補正と再登録の案内を追加。
+- 計画測線の人工デモでは、同一水面の補正済み測点を2日分追加できます。確定済みの測線を再利用できます。
+- 平行計画線の垂直間隔をプレビューに表示。直接断面の採用点の左右別件数と横離隔RMSを表示し、片側だけの場合に注意を出します。
+- Both comparison dates require corrected layers. Add a synthetic pair through the water correction workflow, inspect normal spacing and review signed sampling offsets.
+
+## 0.16.0 · Experimental
+
+- 05「計画条件で比較」に間隔・長さ・抽出半幅の個別設定、強さ、隣接間隔の許容差、移動上限、地図プレビューを追加。従来の統合方式と採否条件を保持。
+- 人工データ2日分の比較デモ、確定線からの半幅読込、直接断面の採否・離隔出力を追加。測点座標は変更しません。
+- Compare optional survey plans with the previous fit. Freeze a plan in a GeoPackage. Inspect sampling membership and offsets in direct profiles. Existing comparison, gap and datum checks still apply.
+
 ## 0.15.3 · Experimental
 
 - 4分割図の右下に「縮尺（4図共通）」と表示します。比較元の地図に連動する縮尺バーは、通常版と背景地図付き版それぞれの表示範囲に合わせて目盛を選びます。

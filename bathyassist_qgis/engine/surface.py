@@ -269,7 +269,9 @@ class Surface:
 
 
 def integrate(d, h, e):
-    v = d[np.isfinite(d)]
+    valid = np.isfinite(d)
+    v = d.ravel() if valid.all() else d[valid]
+    del valid
     a = h * h
     pos = v[v > e]
     neg = v[v < -e]

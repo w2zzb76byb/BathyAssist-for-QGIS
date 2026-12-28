@@ -94,22 +94,30 @@ def paint(layer, lo, hi, n, continuous, opacity, key, reverse=False):
             pos = t * (len(palette) - 1)
             a = int(pos)
             b = min(a + 1, len(palette) - 1)
-            color = QColor(*[
-                round(
-                    (1 - pos + a) * QColor(palette[a]).getRgb()[i]
-                    + (pos - a) * QColor(palette[b]).getRgb()[i]
+            color = QColor(
+                *[
+                    round(
+                        (1 - pos + a) * QColor(palette[a]).getRgb()[i]
+                        + (pos - a) * QColor(palette[b]).getRgb()[i]
+                    )
+                    for i in range(3)
+                ]
+            )
+            items.append(
+                (
+                    end
+                    if continuous or j < n - 1
+                    else 1.7976931348623157e308,
+                    color.name(),
+                    f"{end:.5g} m",
                 )
-                for i in range(3)
-            ])
-            items.append((
-                end if continuous or j < n - 1 else 1.7976931348623157e308,
-                color.name(),
-                f"{end:.5g} m",
-            ))
-    r.setColorRampItemList([
-        QgsColorRampShader.ColorRampItem(v, QColor(c), name)
-        for v, c, name in items
-    ])
+            )
+    r.setColorRampItemList(
+        [
+            QgsColorRampShader.ColorRampItem(v, QColor(c), name)
+            for v, c, name in items
+        ]
+    )
     r.setClip(False)
     shader.setRasterShaderFunction(r)
     renderer = QgsSingleBandPseudoColorRenderer(
@@ -181,10 +189,12 @@ def register(result, root, m, opts):
         if k == "delta":
             limits = [-(meta["limit"] or 0.01), meta["limit"] or 0.01]
         if k in ("height", "depth"):
-            limits = sorted([
-                (v - meta["reference_m"]) * (1 if k == "height" else -1)
-                for v in limits
-            ])
+            limits = sorted(
+                [
+                    (v - meta["reference_m"]) * (1 if k == "height" else -1)
+                    for v in limits
+                ]
+            )
         map_layer.setCustomProperty("bathyassist/run", m["run_id"])
         map_layer.setCustomProperty("bathyassist/raster", k)
         map_layer.setCustomProperty(
@@ -199,12 +209,15 @@ def register(result, root, m, opts):
             k,
             opts.get("reverse", False),
         )
-        prepared.append((
-            map_layer,
-            k == ("delta" if len(m["surveys"]) == 2 else "bed_0")
-            and summary["kind"] == "bed"
-            or k == summary["kind"] or k == "depth_m",
-        ))
+        prepared.append(
+            (
+                map_layer,
+                k == ("delta" if len(m["surveys"]) == 2 else "bed_0")
+                and summary["kind"] == "bed"
+                or k == summary["kind"]
+                or k == "depth_m",
+            )
+        )
     line_path = d / (
         "isobaths.gpkg"
         if summary.get("field") in ("depth_ref_m", "depth_raw_m")
@@ -259,23 +272,27 @@ def register(result, root, m, opts):
             p.fieldName = label_expression(
                 summary["interval"], summary.get("base", 0)
             )
+            from qgis.core import QgsTextFormat, QgsTextBufferSettings
+            from .fonts import label_font
+
+            fmt = QgsTextFormat()
+            fmt.setFont(label_font(9))
+            p.setFormat(fmt)
             if summary.get("field") in ("depth_ref_m", "depth_raw_m"):
-                from qgis.core import QgsTextFormat, QgsTextBufferSettings
                 # Avoid labels on tiny rings.
                 # @map_scale converts 12 mm on paper to metres.
                 p.fieldName = (
                     'CASE WHEN "major" = 1 AND '
-                    'length($geometry) >= 0.012 * @map_scale THEN '
+                    "length($geometry) >= 0.012 * @map_scale THEN "
                     + p.fieldName
-                    + ' END'
+                    + " END"
                 )
-                fmt = QgsTextFormat()
                 fmt.setSize(8.5)
                 fmt.setColor(QColor("#152f44"))
                 halo = QgsTextBufferSettings()
                 halo.setEnabled(True)
                 halo.setColor(QColor("#ffffff"))
-                halo.setSize(.65)
+                halo.setSize(0.65)
                 fmt.setBuffer(halo)
                 p.setFormat(fmt)
             p.placement = Qgis.LabelPlacement.Line
@@ -404,7 +421,7 @@ def dialog(plugin):
                         len(sizes)
                     )
                     + ", ".join(
-                        f"{j+1}: {v*h*h:.3f}"
+                        f"{j + 1}: {v * h * h:.3f}"
                         for j, v in enumerate(sizes[:10])
                     )
                 )
@@ -420,11 +437,13 @@ def dialog(plugin):
         )
     )
     kind = QComboBox()
-    kind.addItems([
-        _t("河床標高 m"),
-        _t("相対高 m（河床−参照水面）"),
-        _t("水深 m（参照水面−河床）"),
-    ])
+    kind.addItems(
+        [
+            _t("河床標高 m"),
+            _t("相対高 m（河床−参照水面）"),
+            _t("水深 m（参照水面−河床）"),
+        ]
+    )
     form.addRow(_t("表示・等値線"), kind)
     line = flag(_t("等値線を作成"))
     step = field(_t("間隔 m"), "0.1")
@@ -457,7 +476,9 @@ def dialog(plugin):
     # timer cannot run after its widgets have been destroyed.
     reveal = QTimer(d)
     reveal.setSingleShot(True)
-    reveal.timeout.connect(lambda: scroll.ensureWidgetVisible(backdrop.panel))
+    reveal.timeout.connect(
+        lambda: scroll.ensureWidgetVisible(backdrop.panel)
+    )
     backdrop.check.toggled.connect(
         lambda checked: reveal.start(0) if checked else reveal.stop()
     )
@@ -568,7 +589,10 @@ def dialog(plugin):
                     from .designer import present
 
                     present(
-                        plugin, layout, dest, stem="four",
+                        plugin,
+                        layout,
+                        dest,
+                        stem="four",
                         background=background,
                     )
 

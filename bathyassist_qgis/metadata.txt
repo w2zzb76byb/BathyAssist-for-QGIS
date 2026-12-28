@@ -2,7 +2,7 @@
 name=BathyAssist for QGIS
 description=Bathymetric change analysis and cross-sections for repeat sonar surveys
 about=Experimental research tool for water-level correction, supported riverbed change volumes and cross-sections. Japanese UI in Japanese QGIS and English elsewhere. English and Japanese documentation. Requires QGIS Python 3.10+ with NumPy, SciPy, Matplotlib, ContourPy (contours), GDAL/OGR and PROJ. Use WGS84 sonar CSV and supported water XLSX or validated corrected points. Verify the vertical datum and common support.
-version=0.15.3
+version=0.21.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 experimental=True
@@ -15,7 +15,14 @@ license=GPL-3.0-or-later
 category=Vector
 icon=icon.svg
 tags=bathymetry,sediment,river,sonar,cross-section
-changelog=0.15.3: Label and fit the shared scale on four-panel maps. Report repeat requests during a task as information.
+changelog=0.21.0: Experimental update from 0.15.3. Save full reports or reduced section summaries locally, review time windows, use installed label fonts and report repeatability and detection limits.
+    0.20.0: Optional minimum level of detection for sections and surfaces, threshold sensitivity, compact time input and clearer plots.
+    0.19.0: Compare confirmed profiles over shared lengths and two windows of a corrected day. Add agreement plots, offset alerts, clearer line labels and a pinned Calculate button.
+    0.18.0: Confirm section saves and open profiles directly. Compare common lengths, per-section widths and daily sampling estimates. Export plan previews.
+    0.17.0: Interactive survey plan preview with project backgrounds, sounding overlays, length and spacing dimensions and linked table selection.
+    0.16.1: Add a corrected demo pair, filter raw comparison layers and show plan spacing and lateral sampling diagnostics.
+    0.16.0: Compare optional spacing, length and sampling plans. Add a synthetic two-day trial and point audit.
+    0.15.3: Label and fit the shared scale on four-panel maps. Report repeat requests during a task as information.
     0.15.2: Add an editable common metric scale bar to four-panel layouts.
     0.15.1: Show multi-day time ranges. Reveal the basemap outside the support domain in four-panel exports.
     0.15.0: Clarify depth and bed elevation maps. Save optional four-panel copies with a credited project raster.

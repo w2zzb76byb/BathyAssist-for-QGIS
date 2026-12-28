@@ -1062,11 +1062,11 @@ EN = {
     "描画または処理を終えてから開始してください。": (
         "Finish drawing or processing first."
     ),
-    "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\nDevelopment "
+    "BathyAssist for QGIS  0.21.0\nAuthor: Ryuna Abe\nDevelopment "
     "assistance: ChatGPT (OpenAI)\nExperimental | 研究用・個別対応の保証なし\nQGIS {0}  ｜"
     "  Qt {1}  ｜  PyQt {2}\nCore 0.2.9-beta  /  測深補正 3.1.16・3.1.19\n"
     "研究用試作版。基準・支持範囲と除外点を確認してください。": (
-        "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\nDevelopment"
+        "BathyAssist for QGIS  0.21.0\nAuthor: Ryuna Abe\nDevelopment"
         " assistance: ChatGPT (OpenAI)\nExperimental • Research use."
         " Individual support is not guaranteed.\nQGIS {0}  •  Qt {1}  • "
         " PyQt {2}\nCore 0.2.9-beta  /  Depth correction 3.1.16 and"
