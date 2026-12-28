@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import json
-import tempfile
 from pathlib import Path
 from qgis.core import (
     QgsFeature,
@@ -97,12 +97,16 @@ for k, r in [
     ("重複率", row("A", 2, 0, x=18)),
 ]:
     expect(lambda: merge.combine([rows[0], r]), k)
-expect(lambda: merge.parallel([row("A", 1, 0), row("B", 1, 10, 90)]), "不定")
+expect(
+    lambda: merge.parallel([row("A", 1, 0), row("B", 1, 10, 90)]), "不定"
+)
 expect(lambda: merge.parallel([row("A", 1, 0), row("B", 1, 0)]), "同位置")
 expect(lambda: merge.parallel(rows + rows), "重複")
 expect(lambda: merge.parallel(rows + [row("A", 4, 5)]), "保留")
-print("parallel: 3 groups; 2:1:1; axis E; y 0.1/10/20; guards OK", flush=True)
-with tempfile.TemporaryDirectory() as tmp:
+print(
+    "parallel: 3 groups; 2:1:1; axis E; y 0.1/10/20; guards OK", flush=True
+)
+with test_dir() as tmp:
     tmp = Path(tmp)
     output = Path(os.getenv("RX_ART", tmp))
     org = opts["origin"]
@@ -116,7 +120,10 @@ with tempfile.TemporaryDirectory() as tmp:
         r = QgsRasterLayer(str(path), k)
         for n, continuous in [(9, True), (9, False), (5, False)]:
             ui.paint(r, 0, 1, n, continuous, 100, "bed_0")
-            for width, dpi, bg in [(512, 96, "black"), (1024, 300, "white")]:
+            for width, dpi, bg in [
+                (512, 96, "black"),
+                (1024, 300, "white"),
+            ]:
                 img = draw([r], width, dpi, bg)
                 colors = {
                     img.pixel(x, y)
@@ -195,7 +202,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ],
         ):
             np.testing.assert_equal(
-                gdal.Open(raster.source()).ReadAsArray()[::-1].ravel(), values
+                gdal.Open(raster.source()).ReadAsArray()[::-1].ravel(),
+                values,
             )
     dest, layout = layer_tools.figures(ls[-2], dpi=160)
     assert layout and list(dest.glob("*.pdf"))
@@ -206,9 +214,12 @@ with tempfile.TemporaryDirectory() as tmp:
         "map ON/OFF pixels, raster arrays, immutable run, 4-panel layout OK",
         flush=True,
     )
-    pts = [layer_tools.source(v) for v in ls if layer_tools.role(v) == "point"]
+    pts = [
+        layer_tools.source(v) for v in ls if layer_tools.role(v) == "point"
+    ]
     assert any(
-        "根拠" in err for err in datum.check(pts, "area", "confirmed", True)[1]
+        "根拠" in err
+        for err in datum.check(pts, "area", "confirmed", True)[1]
     )
     changed = []
     for item in pts:
@@ -219,7 +230,8 @@ with tempfile.TemporaryDirectory() as tmp:
         fresh, m2 = datum.revise(tmp, item, "D", "G", "doc", "test", True)
         revised = layer_tools.source(layer_tools.attach(fresh, m2)[0])
         assert (
-            w.sha(revised[0]) == w.sha(item[0]) and m2["run_id"] != m["run_id"]
+            w.sha(revised[0]) == w.sha(item[0])
+            and m2["run_id"] != m["run_id"]
         )
         changed.append(revised)
     assert not datum.check(changed, "area", "confirmed", True)[1]
@@ -236,12 +248,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not datum.check(changed, "area", "preview", True)[1]
     a["datum"] = "E"
     assert any(
-        "不一致" in e for e in datum.check(changed, "area", "preview", True)[1]
+        "不一致" in e
+        for e in datum.check(changed, "area", "preview", True)[1]
     )
     a["datum"] = "D"
     a["surveys"][0]["refs"] = [99.0]
     assert any(
-        "参照" in e for e in datum.check(changed, "area", "confirmed", True)[1]
+        "参照" in e
+        for e in datum.check(changed, "area", "confirmed", True)[1]
     )
     ss = [
         core.Section("S0" + str(i), [0, y], [40, y])
@@ -256,7 +270,9 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     dates = ["2000-01-01", "2000-01-02"]
     with patch.object(core, "sediment_change", side_effect=AssertionError):
-        preview = profiles.calculate(paths, dates, "", *args, stage="preview")
+        preview = profiles.calculate(
+            paths, dates, "", *args, stage="preview"
+        )
         fig = profiles.figure(preview, 0)
         assert any("暫定比較" in t.get_text() for t in fig.texts)
         expect(lambda: profiles.export(preview, tmp), "画面")
@@ -309,7 +325,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print("parallel dialog cancel/accept/undo/redo/freeze 3 OK")
     pr.clear()
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     tmp = Path(tmp)
     origin = opts["origin"]
     plug.job = None
@@ -338,7 +354,9 @@ with tempfile.TemporaryDirectory() as tmp:
         )
     ed = editor.Editor(plug)
     created = []
-    plug.start = lambda work, done: done(work(Mock(isCanceled=lambda: False)))
+    plug.start = lambda work, done: done(
+        work(Mock(isCanceled=lambda: False))
+    )
     plug.add_lines = lambda bundle: created.append(lines.display(bundle))
 
     def choose(d):
@@ -367,7 +385,13 @@ with tempfile.TemporaryDirectory() as tmp:
                     QgsPointXY(x, y)
                     for y, x in sf.geographic(
                         np.array(
-                            [[-2, -2], [42, -2], [42, 22], [-2, 22], [-2, -2]]
+                            [
+                                [-2, -2],
+                                [42, -2],
+                                [42, 22],
+                                [-2, 22],
+                                [-2, -2],
+                            ]
                         ),
                         origin,
                     )
@@ -393,12 +417,15 @@ with tempfile.TemporaryDirectory() as tmp:
             from bathyassist_qgis import outputs
 
             chooser = d.findChild(QComboBox)
-            with patch.object(outputs.QDesktopServices, "openUrl") as launch:
+            with patch.object(
+                outputs.QDesktopServices, "openUrl"
+            ) as launch:
                 launch.return_value = True
                 if chooser:
                     chooser.setCurrentIndex(chooser.count() - 1)
                 next(
-                    b for b in d.findChildren(QPushButton)
+                    b
+                    for b in d.findChildren(QPushButton)
                     if b.text() == "PDFを開く"
                 ).click()
                 launch.assert_called_once()
@@ -486,7 +513,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ):
         profiles.dialog(plug)
     assert saved_plots == ["XS002", "XS003", "XS003"]
-    record = json.loads(next(tmp.glob("sections_*/analysis.json")).read_text())
+    record = json.loads(
+        next(tmp.glob("sections_*/analysis.json")).read_text()
+    )
     assert len(record["sections"]) == 3 and all(
         s["change"]["status"] == "computed" for s in record["sections"]
     )

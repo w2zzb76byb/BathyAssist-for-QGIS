@@ -1,6 +1,7 @@
 """Mapping previews and lifecycle in the QGIS test host, no user data."""
 
-import tempfile
+from test_dirs import test_dir
+
 import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -14,7 +15,12 @@ from qgis.PyQt.QtWidgets import (
     QSpinBox,
     QTableWidget,
 )
-from bathyassist_qgis import classFactory, import_tools as io, mapping_ui, i18n
+from bathyassist_qgis import (
+    classFactory,
+    import_tools as io,
+    mapping_ui,
+    i18n,
+)
 
 app = QgsApplication([], False)
 app.initQgis()
@@ -63,7 +69,7 @@ def xlsx_preview(d):
     d.reject()
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     root = Path(tmp)
     p = root / "sample.csv"
     p.write_text(
@@ -103,7 +109,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     b"</Types>",
                     b'<Override PartName="/xl/worksheets/sheet2.xml" '
                     b'ContentType="application/'
-                    b'vnd.openxmlformats-officedocument.'
+                    b"vnd.openxmlformats-officedocument."
                     b'spreadsheetml.worksheet+xml"/></Types>',
                 )
             output.writestr(part, data)
@@ -112,7 +118,7 @@ print(
     "Blank leading rows, exact header, "
     "sheet switch, metric units and cancel OK"
 )
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     from bathyassist_qgis import depth_ui, forms, workflow as w
     from qgis.PyQt.QtWidgets import QLabel
 
@@ -154,7 +160,9 @@ plugin.initGui()
 assert len(plugin.actions) == actions
 plugin.unload()
 assert (
-    iface.addToolBarIcon.call_count == iface.removeToolBarIcon.call_count == 2
+    iface.addToolBarIcon.call_count
+    == iface.removeToolBarIcon.call_count
+    == 2
 )
 assert (
     iface.addPluginToMenu.call_count

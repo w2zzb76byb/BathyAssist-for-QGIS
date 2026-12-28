@@ -1,7 +1,8 @@
 """Synthetic contract checks. Run from the local installer in run_tests.py."""
 
+from test_dirs import test_dir
+
 import csv
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from osgeo import ogr
@@ -21,13 +22,23 @@ def input_quality(root):
     header = "latitude,longtitude,depth,temperature,time"
     reject(lambda: obs.infer((header + ",longitude").split(",")))
     reject(lambda: obs.infer((header + ",gps_valid").split(",")))
-    coords = [",", ",140", "39,", "inf,140", "no,", "91,140", "0,0", "39,140"]
+    coords = [
+        ",",
+        ",140",
+        "39,",
+        "inf,140",
+        "no,",
+        "91,140",
+        "0,0",
+        "39,140",
+    ]
     source = root / "device.csv"
     source.write_text(
         header
         + "\n"
         + "".join(
-            f"{xy},1.5,20,{1796083200000 + n}\n" for n, xy in enumerate(coords)
+            f"{xy},1.5,20,{1796083200000 + n}\n"
+            for n, xy in enumerate(coords)
         ),
         encoding="utf8",
     )
@@ -73,7 +84,7 @@ def input_quality(root):
     print("Vendor heading, raw/mapped quality parity and geometry OK")
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     input_quality(Path(tmp))
 
 
@@ -85,19 +96,28 @@ def units_and_times(root):
     before = set(root.iterdir())
     reject(
         lambda: w.ingest(
-            root, source, "raw", "-03:30", mapping=spec, expected=w.sha(source)
+            root,
+            source,
+            "raw",
+            "-03:30",
+            mapping=spec,
+            expected=w.sha(source),
         )
     )
     assert set(root.iterdir()) == before
     reject(
-        lambda: obs.canonical(["39", "140", "2", "1796083200"], fields, "ms")
+        lambda: obs.canonical(
+            ["39", "140", "2", "1796083200"], fields, "ms"
+        )
     )
     for value, unit in [
         ("1796083200.123", "s"),
         ("1796083200123", "ms"),
         ("1796083200.123", "auto"),
     ]:
-        raw, parsed, _ = obs.canonical(["39", "140", "2", value], fields, unit)
+        raw, parsed, _ = obs.canonical(
+            ["39", "140", "2", value], fields, unit
+        )
         assert obs.epoch(raw[-1]) == parsed[-1] == 1796083200123
     assert io.clock(86399 / 86400) == 86399 and io.clock("0:00") == 0
     reject(lambda: io.clock(1 - 1e-12))
@@ -109,7 +129,7 @@ def units_and_times(root):
     print("Time unit round-trip, midnight edge, cm/mm warning OK")
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     units_and_times(Path(tmp))
 
 
@@ -155,8 +175,12 @@ def profile_flags(root):
         z, kind, *_ = core.vertical_values(survey, [], core.Settings())
         assert kind == ("corrected_relative" if relative else "bed")
         assert np.isfinite(z).tolist() == [True] * 3 + [False] * 3, z
-        assert z[:3].tolist() == ([-2, -3, -4] if relative else [98, 97, 96])
-        assert core.coordinate_mask(survey).all() and survey.rows.tolist() == [
+        assert z[:3].tolist() == (
+            [-2, -3, -4] if relative else [98, 97, 96]
+        )
+        assert core.coordinate_mask(
+            survey
+        ).all() and survey.rows.tolist() == [
             1,
             2,
             3,
@@ -168,9 +192,9 @@ def profile_flags(root):
         assert meta["counts"]["valid"] == 3 and meta["counts"]["flags"] == 3
         if not relative:
             assert (
-                surface.read_area(core.load_survey(p, "area"), [10, -150])[3][
-                    "valid"
-                ]
+                surface.read_area(core.load_survey(p, "area"), [10, -150])[
+                    3
+                ]["valid"]
                 == 3
             )
         assert w.sha(p) == before
@@ -180,7 +204,7 @@ def profile_flags(root):
     )
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     profile_flags(Path(tmp))
 
 
@@ -225,7 +249,9 @@ def transaction_failures(root):
         side_effect=old_rollback,
     ) as rb:
         reject(
-            lambda: w.ingest(root, q, "water", "+00:00", cancel=lambda: True)
+            lambda: w.ingest(
+                root, q, "water", "+00:00", cancel=lambda: True
+            )
         )
         assert rb.call_count == 1
     with patch.object(analysis, "_saved_count", return_value=0):
@@ -242,7 +268,7 @@ def transaction_failures(root):
     )
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     transaction_failures(Path(tmp))
 
 
@@ -263,10 +289,12 @@ def snapshot_consistency(root):
     with patch.object(w.c, "_read_raw_csv", wraps=parse) as observed:
         folder, m = w.ingest(root, src, "raw", "+09:00")
         assert observed.call_count == 1
-    assert w.sha(folder / m["source"]) == w.sha(src) and m["info"]["gps"] == 0
+    assert (
+        w.sha(folder / m["source"]) == w.sha(src) and m["info"]["gps"] == 0
+    )
     assert w.describe(folder / m["source"], True) == m["info"]
     print("Change during import stopped; clean import parses once")
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     snapshot_consistency(Path(tmp))

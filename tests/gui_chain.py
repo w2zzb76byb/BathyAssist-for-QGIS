@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 from pathlib import Path
 from qgis.core import QgsProject
 from testflow import app, layer_tools, pr, raw, w, water
@@ -35,7 +35,7 @@ def chain(root):
     )
 
     def enter(d):
-        if "0.15.3" not in d.windowTitle():
+        if "0.21.0" not in d.windowTitle():
             return 1
         combos = d.findChildren(QComboBox)
         if not plugin.points:
@@ -49,7 +49,9 @@ def chain(root):
             fields = d.findChildren(QLineEdit)
             assert not fields[-1].isEnabled()
             sound = next(
-                b for b in d.findChildren(QCheckBox) if b.text() == "音速補正"
+                b
+                for b in d.findChildren(QCheckBox)
+                if b.text() == "音速補正"
             )
             sound.setChecked(True)
             assert fields[-1].isEnabled()
@@ -76,16 +78,20 @@ def chain(root):
                 time.sleep(0.01)
             assert plugin.job is None and not war.called, war.call_args
             assert len(plugin.points) == 2
-            print(key, len(pr.mapLayers()), len(pr.layoutManager().layouts()))
+            print(
+                key, len(pr.mapLayers()), len(pr.layoutManager().layouts())
+            )
     assert len(pr.mapLayers()) == 13 and not pr.layoutManager().layouts()
     hidden = set(plugin.hidden)
     assert set(plugin.points).issubset(hidden)
     assert not any(
-        pr.layerTreeRoot().findLayer(i).itemVisibilityChecked() for i in hidden
+        pr.layerTreeRoot().findLayer(i).itemVisibilityChecked()
+        for i in hidden
     )
     plugin.run("unhide")
     assert not plugin.hidden and all(
-        pr.layerTreeRoot().findLayer(i).itemVisibilityChecked() for i in hidden
+        pr.layerTreeRoot().findLayer(i).itemVisibilityChecked()
+        for i in hidden
     )
     print("hidden input points restored OK")
     ex = pr.mapLayer(plugin.points[0])
@@ -101,7 +107,7 @@ def chain(root):
     pr.clear()
 
 
-with tempfile.TemporaryDirectory() as d:
+with test_dir() as d:
     chain(Path(d))
 
 QgsProject.instance().clear()

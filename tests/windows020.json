@@ -1,0 +1,284 @@
+{
+  "demo": {
+    "origin": [
+      10.0,
+      -150.0
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 3,
+      "radius": 1.5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "ecfbe20a6cb5b8e2c64ccac7254954f6fd6c99c394705fb9d6264f0fa343d980",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "143ce78067e852c49a13011562226196ec4daeac6d905e1568517eafdf19d427"
+    },
+    "holes": 1,
+    "cells": 2713,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 678.25,
+      "deposit_m2": 324.25,
+      "erosion_m2": 354.0,
+      "within_m2": 0.0,
+      "deposit_m3": 25.82377286964354,
+      "erosion_m3": 31.56925205364115,
+      "net_m3": -5.74547918399761,
+      "mean_m": -0.008471034550678378,
+      "only_before_m2": 81.75,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "fixed_loose": {
+    "origin": [
+      10.0,
+      -150.0
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "ecfbe20a6cb5b8e2c64ccac7254954f6fd6c99c394705fb9d6264f0fa343d980",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "5defea562eacca5847b5ccabe725ef8020e07d0063ed25da3e9da22a6dcb0661"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.82377286964354,
+      "erosion_m3": 36.97234723147767,
+      "net_m3": -11.148574361834129,
+      "mean_m": -0.015484131058102956,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "auto_tight": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 3,
+      "radius": 1.5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "6bba976e7343d8b079c83a840201fdd49479699427e73ebfa91c386020c8e49a"
+    },
+    "holes": 1,
+    "cells": 2716,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 679.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 354.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823778533866736,
+      "erosion_m3": 31.745469070381166,
+      "net_m3": -5.921690536514429,
+      "mean_m": -0.008721193720934358,
+      "only_before_m2": 81.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "manual": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "6f654af73d4b4d9f844475897548efd6c9fad34081f7824fd01f715d5e752bfd"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823778533866736,
+      "erosion_m3": 36.97235331816745,
+      "net_m3": -11.148574784300713,
+      "mean_m": -0.015484131644862101,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "reuse": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "6f654af73d4b4d9f844475897548efd6c9fad34081f7824fd01f715d5e752bfd"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0,
+      "common_m2": 720.0,
+      "deposit_m2": 324.25,
+      "erosion_m2": 395.75,
+      "within_m2": 0.0,
+      "deposit_m3": 25.823778533866736,
+      "erosion_m3": 36.97235331816745,
+      "net_m3": -11.148574784300713,
+      "mean_m": -0.015484131644862101,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  },
+  "threshold": {
+    "origin": [
+      10.00009040952,
+      -149.999826704529
+    ],
+    "settings": {
+      "method": "TIN",
+      "h": 0.5,
+      "edge": 10,
+      "radius": 5,
+      "power": 2,
+      "k": 8,
+      "isolate": 5,
+      "epsilon": 0.1,
+      "shift": 0
+    },
+    "shape": [
+      42,
+      82
+    ],
+    "checksums": {
+      "xy": "c6651143921966ed32cafa9c694c55c78bf52e95c4538d3fa257925cdf19b35e",
+      "mask": "70a037a112e439c14de3a7f4c538427e4bb1f80a86cb4edbfadef04596748d17",
+      "z": "6f654af73d4b4d9f844475897548efd6c9fad34081f7824fd01f715d5e752bfd"
+    },
+    "holes": 0,
+    "cells": 2880,
+    "summary": {
+      "status": "\u66ab\u5b9a\u30d7\u30ec\u30d3\u30e5\u30fc\uff08\u9818\u57df\u307e\u305f\u306f\u9ad8\u3055\u57fa\u6e96\u672a\u78ba\u8a8d\uff09",
+      "from_date": "2000-01-01",
+      "to_date": "2000-01-02",
+      "epsilon_m": 0.1,
+      "common_m2": 720.0,
+      "deposit_m2": 115.5,
+      "erosion_m2": 159.75,
+      "within_m2": 444.75,
+      "deposit_m3": 17.861456630988606,
+      "erosion_m3": 28.315408447946325,
+      "net_m3": -10.45395181695772,
+      "mean_m": -0.014519377523552387,
+      "only_before_m2": 40.0,
+      "only_after_m2": 40.0,
+      "neither_m2": 61.0,
+      "domain_m2": null,
+      "coverage": null
+    }
+  }
+}

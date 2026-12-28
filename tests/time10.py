@@ -1,10 +1,17 @@
 """Synthetic same-day correction, adoption, time labels and ordering."""
 
+from test_dirs import test_dir
+
 import json
-import tempfile
 from pathlib import Path
 from testflow import layer_tools, opts, paths, pr, raw, sf, w, water
-from bathyassist_qgis import survey_time as st, datum, domain, profiles, i18n
+from bathyassist_qgis import (
+    survey_time as st,
+    datum,
+    domain,
+    profiles,
+    i18n,
+)
 from bathyassist_qgis.engine import core
 from unittest.mock import patch
 from qgis.core import QgsLayoutItemLabel
@@ -14,8 +21,10 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 def check_multiday():
     row = dict(
         date="2000-12-31~2001-01-01",
-        local=["2000-12-31T23:59:59.999+05:30",
-               "2001-01-01T00:00:00.001+05:30"],
+        local=[
+            "2000-12-31T23:59:59.999+05:30",
+            "2001-01-01T00:00:00.001+05:30",
+        ],
     )
     expected = "2000-12-31 23:59:59.999 – 2001-01-01 00:00:00.001"
     assert st.labels([row]) == [row["date"]]
@@ -38,9 +47,13 @@ def check_multiday():
         empty = dict(row, local=[])
         assert st.labels([empty], force=True)[0].endswith("Time unknown")
     # Equal times on different days are two distinct endpoints.
-    aligned = dict(row, local=[
-        "2000-12-31T00:00:00+00:00", "2001-01-01T00:00:00+00:00",
-    ])
+    aligned = dict(
+        row,
+        local=[
+            "2000-12-31T00:00:00+00:00",
+            "2001-01-01T00:00:00+00:00",
+        ],
+    )
     assert st.labels([aligned], force=True) == [
         "2000-12-31 00:00 – 2001-01-01 00:00"
     ]
@@ -59,7 +72,7 @@ def check_multiday():
 
 
 with (
-    tempfile.TemporaryDirectory() as folder,
+    test_dir() as folder,
     patch.object(st, "enabled", return_value=False),
 ):
     check_multiday()
@@ -118,7 +131,9 @@ with (
     layers = layer_tools.attach(*final)
     dest, layout = layer_tools.figures(layers[-2], dpi=120)
     titles = " ".join(
-        i.text() for i in layout.items() if isinstance(i, QgsLayoutItemLabel)
+        i.text()
+        for i in layout.items()
+        if isinstance(i, QgsLayoutItemLabel)
     )
     assert all(t in titles for t in ("09:00–09:10", "09:20–09:30"))
     assert next(dest.glob("*.pdf")).stat().st_size > 1000
@@ -151,7 +166,9 @@ with (
         assert ":" in vectors[1].name() and user.name() == "custom"
         assert ":" not in st.labels(old[1]["surveys"])[0]
     st.refresh()
-    assert ":" not in vectors[1].name() and saved == [v.id() for v in vectors]
+    assert ":" not in vectors[1].name() and saved == [
+        v.id() for v in vectors
+    ]
     for v, row in zip(pts, [a, b]):
         v.removeCustomProperty("bathyassist/timeLabel")
         v.setName(row["date"] + " points " + row["survey_id"][:5])
@@ -163,6 +180,8 @@ with (
         ("erosion_m3", 26.016623),
         ("net_m3", 17.344416),
     ]:
-        assert abs(final[1]["area"]["selected_summary"][field] - value) < 1e-5
+        assert (
+            abs(final[1]["area"]["selected_summary"][field] - value) < 1e-5
+        )
     pr.clear()
     print("Survey time labels, same-day adoption and order safeguards OK")

@@ -1,6 +1,7 @@
 """Mapped coordinates, independent site copies and map boundary capture."""
 
-from tempfile import TemporaryDirectory
+from test_dirs import test_dir
+
 from pathlib import Path
 from unittest.mock import Mock, patch
 from testflow import app, pr, w, layer_tools as layers
@@ -55,7 +56,7 @@ def draw(d):
     return 77
 
 
-with TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     plugin.directory = tmp
     p = Path(tmp) / "sample.csv"
     rows = (
@@ -82,11 +83,15 @@ with TemporaryDirectory() as tmp:
     with patch.object(QFileDialog, "getExistingDirectory", return_value=""):
         choose(layer, 3)
     assert not z.paused(layer)
-    with patch.object(QFileDialog, "getExistingDirectory", return_value=tmp):
+    with patch.object(
+        QFileDialog, "getExistingDirectory", return_value=tmp
+    ):
         choose(layer, 3)
     child = iface.activeLayer()
     assert z.paused(layer) and child.featureCount() == 4
-    assert {f["source_row"] for f in child.getFeatures()} == set(range(31, 35))
+    assert {f["source_row"] for f in child.getFeatures()} == set(
+        range(31, 35)
+    )
     assert forms.combo("raw").findData(layer.id()) == -1
     choose(child, 1)
     assert not z.paused(layer) and iface.activeLayer() == layer
@@ -102,7 +107,8 @@ with TemporaryDirectory() as tmp:
             ]
             tool.finish()
             assert (
-                pr.mapLayer(tool.box.currentData()).selectedFeatureCount() == 1
+                pr.mapLayer(tool.box.currentData()).selectedFeatureCount()
+                == 1
             )
         else:
             tool.stop()

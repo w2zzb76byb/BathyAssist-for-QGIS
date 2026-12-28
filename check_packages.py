@@ -1,4 +1,4 @@
-"""QGIS Python. Supply the directory of trusted v0.15.3 \
+"""QGIS Python. Supply the directory of trusted v0.21.0 \
 installer and v0.7 examples."""
 
 import os
@@ -26,7 +26,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name in [
-            "BathyAssist_for_QGIS_v0.15.3.zip",
+            "BathyAssist_for_QGIS_v0.21.0.zip",
             "RiverXS_QGIS_v0.7-alpha_examples.zip",
         ]:
             p = Path(sys.argv[1]) / name
@@ -61,7 +61,9 @@ if __name__ == "__main__":
                     for col in range(2)
                 )
                 if english:
-                    assert "Counted overlap" in data and "Net polygon" in data
+                    assert (
+                        "Counted overlap" in data and "Net polygon" in data
+                    )
                     import re
 
                     assert not re.search("[ぁ-んァ-ヶ一-龠]", data), data

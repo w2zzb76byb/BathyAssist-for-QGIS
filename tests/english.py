@@ -1,6 +1,9 @@
 """QGIS locale fallback, bilingual outputs, selected \
 polygon rendering and legacy input."""
 
+import sys
+from test_dirs import test_dir
+
 import tempfile
 import re
 import ast
@@ -182,7 +185,9 @@ if __name__ == "__main__":
     layer.setOpacity(0.38)
     layer.selectAll()
     overlay.upgrade_boundary(layer)
-    assert layer.renderer().symbol().symbolLayer(0).layerType() == "SimpleFill"
+    assert (
+        layer.renderer().symbol().symbolLayer(0).layerType() == "SimpleFill"
+    )
     assert render(layer).pixelColor(128, 128).name() != "#094137"
     layer.setCustomProperty("bathyassist/kind", "outer")
     before = next(layer.getFeatures()).geometry().asWkt()
@@ -215,7 +220,7 @@ if __name__ == "__main__":
         flush=True,
     )
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with test_dir() as tmp:
         tmp = Path(tmp)
         paths = [
             Path(w.__file__).parent / "demo" / ("area_" + k + ".csv")
@@ -228,9 +233,13 @@ if __name__ == "__main__":
         )
         root, m = w.run(tmp, "demo", paths, **opts)
         summary = m["area"]["selected_summary"]
-        golden = json.loads(Path("linux06.json").read_text(encoding="utf8"))[
-            "demo"
-        ]["summary"]
+        golden = json.loads(
+            Path(
+                "windows020.json"
+                if sys.platform == "win32"
+                else "linux06.json"
+            ).read_text(encoding="utf8")
+        )["demo"]["summary"]
         for key in ("deposit_m3", "erosion_m3", "net_m3", "common_m2"):
             assert abs(summary[key] - golden[key]) < 1e-10, (
                 key,
@@ -239,7 +248,9 @@ if __name__ == "__main__":
             )
         english(forms.report(m))
         english(
-            next((root / "area").glob("*_grid.csv")).read_text(encoding="utf8")
+            next((root / "area").glob("*_grid.csv")).read_text(
+                encoding="utf8"
+            )
         )
         assert (
             i18n.stored_status("暫定プレビュー（領域または高さ基準未確認）")
@@ -264,7 +275,10 @@ if __name__ == "__main__":
             for r in points[0].renderer().rootRule().children()
         )
         assert datum.check(
-            [layer_tools.source(v) for v in points], "area", "confirmed", True
+            [layer_tools.source(v) for v in points],
+            "area",
+            "confirmed",
+            True,
         )[1]
         dg.apply(root, m, layers, dict(dg.DEFAULT, grid=True))
         dest, layout = layer_tools.figures(layers[-2], dpi=145)

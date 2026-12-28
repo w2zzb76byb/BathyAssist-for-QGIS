@@ -9,16 +9,22 @@ import sys
 import tempfile
 import zipfile
 import hashlib
+from qa_cases import CASES
 
-archive = Path("BathyAssist_for_QGIS_v0.15.3.zip").resolve()
+archive = Path("BathyAssist_for_QGIS_v0.21.0.zip").resolve()
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["PYTHONNOUSERSITE"] = "1"
 with tempfile.TemporaryDirectory() as tmp:
     d = Path(tmp)
     shutil.copytree("tests", d, dirs_exist_ok=True)
     with zipfile.ZipFile(archive) as z:
-        approved = json.loads(Path("manifest.json").read_text(encoding="utf8"))
-        if sorted(z.namelist()) != sorted(approved) or z.testzip() is not None:
+        approved = json.loads(
+            Path("manifest.json").read_text(encoding="utf8")
+        )
+        if (
+            sorted(z.namelist()) != sorted(approved)
+            or z.testzip() is not None
+        ):
             raise ValueError("Archive/manifest mismatch")
         for n in z.namelist():
             if hashlib.sha256(z.read(n)).hexdigest() != approved[n]:
@@ -33,7 +39,9 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(d / "bathyassist_qgis/demo", d / "demo")
     (d / "example_qgis4/area").mkdir(parents=True)
     (d / "grid.csv").rename(d / "example_qgis4/area/grid.csv")
-    for f in list(d.glob("samples/*.json")) + list(d.glob("cases/*/*.json")):
+    for f in list(d.glob("samples/*.json")) + list(
+        d.glob("cases/*/*.json")
+    ):
         with zipfile.ZipFile(f.with_suffix(".xlsx"), "w") as z:
             for n, v in json.loads(f.read_text(encoding="utf8")).items():
                 z.writestr(n, v)
@@ -47,15 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
         }
 
     old = sources()
-    for key in (
-        "tasks153 maps15 outputs141 review14 locations13 regression123 "
-        "gui123 field12 "
-        "field_gui12 time10 review09 english "
-        "ui73 named_export import71 datum71 area_regression "
-        "area_regression_en boundary_cases v07 v06 v05 research "
-        "interaction space_test investigate install_test privacy verify "
-        "extra gui_chain boundary acceptance"
-    ).split():
+    os.environ["BA_PARENT_WORK"] = str(d)
+    for key in CASES:
         print(key, flush=True)
         script = key.removesuffix("_en") + ".py"
         harness = (
@@ -63,8 +64,11 @@ with tempfile.TemporaryDirectory() as tmp:
             if key in ("install_test", "english", "privacy")
             else ["test_session.py", "en" if key.endswith("_en") else "ja"]
         )
+        args = [*harness, script, str(archive)]
+        if key == "units21":
+            args = ["-m", "unittest", "-v", "test_021"]
         subprocess.run(
-            [sys.executable, "-B", *harness, script, str(archive)],
+            [sys.executable, "-B", *args],
             cwd=d,
             check=True,
             timeout=240,

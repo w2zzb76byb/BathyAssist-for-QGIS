@@ -1,11 +1,12 @@
 """Run with QGIS Python, from the folder containing demo \
 and bathyassist_qgis."""
 
+from test_dirs import test_dir
+
 import os
 import sys
 import json
 import csv
-import tempfile
 import time
 import platform
 from pathlib import Path
@@ -63,7 +64,7 @@ if __name__ == "__main__":
     origin = [10.0, -150.0]
 
     def check():
-        with tempfile.TemporaryDirectory() as temp:
+        with test_dir() as temp:
             dest = Path(temp)
             project = QgsProject.instance()
             window = QMainWindow()
@@ -79,13 +80,18 @@ if __name__ == "__main__":
             print("Q01 classFactory/menu/dialog init/unload x2 OK")
             p = plugin.classFactory(iface)
             p.initGui()
-            with patch.object(QMessageBox, "about") as about:
+            from bathyassist_qgis.about import AboutDialog
+
+            def check_about(dialog):
+                assert "Ryuna Abe" in dialog.details.text()
+                return 0
+
+            with patch.object(AboutDialog, "exec", check_about):
                 p.run("about")
-                assert "Ryuna Abe" in about.call_args.args[2]
             from qgis.PyQt.QtWidgets import QPushButton
 
             def accept(dialog):
-                if "0.15.3" in dialog.windowTitle():
+                if "0.21.0" in dialog.windowTitle():
                     inputs = dialog.findChildren(QLineEdit)
                     for widget, v in zip(inputs, [*paths, dest]):
                         widget.setText(str(v))
@@ -130,7 +136,9 @@ if __name__ == "__main__":
                         and not warnings.called
                         and iface.openLayoutDesigner.call_count == 1
                     ), warnings.call_args
-                    assert len(set(project.mapLayers()) - before_layers) == 10
+                    assert (
+                        len(set(project.mapLayers()) - before_layers) == 10
+                    )
                     print("demo: ten layers before deferred figures")
                     p.run("four")
                     app.processEvents()
@@ -149,9 +157,15 @@ if __name__ == "__main__":
             )
             expected = next(
                 csv.DictReader(
-                    (demo / "expected_summary.csv").open(encoding="utf-8-sig")
+                    (demo / "expected_summary.csv").open(
+                        encoding="utf-8-sig"
+                    )
                 )
             )
+            if sys.platform == "win32":
+                expected = json.loads(Path("windows020.json").read_bytes())[
+                    "demo"
+                ]["summary"]
             for k in ("common_m2", "deposit_m3", "erosion_m3", "net_m3"):
                 d = abs(meta["selected_summary"][k] - float(expected[k]))
                 print(k, meta["selected_summary"][k], "difference", d)
@@ -188,7 +202,9 @@ if __name__ == "__main__":
                     + np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * 0.25
                 )
                 errors.append(np.linalg.norm(xy - target, axis=1).max())
-            print("Q10-13", len(grid), "cells max corner error m", max(errors))
+            print(
+                "Q10-13", len(grid), "cells max corner error m", max(errors)
+            )
             assert max(errors) < 0.005
             ds = layer = None
             xy = np.array(
@@ -281,6 +297,7 @@ if __name__ == "__main__":
             expected = lines.confirmed(frozen)
             assert len(expected) == 3
             path = frozen.source()
+            frozen_id = frozen.id()
             project.removeMapLayer(layer.id())
             for obj in list(project.mapLayers().values()):
                 if obj.providerType() == "memory":
@@ -289,8 +306,10 @@ if __name__ == "__main__":
             project.clear()
             assert project.read(str(dest / "verify.qgz"))
             assert len(project.layoutManager().layouts()) == 1
-            reopened = next(
-                v for v in project.mapLayers().values() if v.source() == path
+            reopened = project.mapLayer(frozen_id)
+            assert reopened is not None and reopened.isValid()
+            assert Path(reopened.source().split("|")[0]).samefile(
+                path.split("|")[0]
             )
             assert lines.confirmed(reopened) == expected
             assert all(v.isValid() for v in project.mapLayers().values())

@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import json
-import tempfile
 from pathlib import Path
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -49,7 +49,11 @@ for i, left in enumerate([[2, 10], [1, 11], [0, 12]]):
     assert np.array_equal(
         np.array(merge.combine([row(1), row(2, x=2)], i)["ab"])[:, 0], left
     )
-assert merge.combine([a, b, row(3, day="B")])["weights"] == [0.25, 0.25, 0.5]
+assert merge.combine([a, b, row(3, day="B")])["weights"] == [
+    0.25,
+    0.25,
+    0.5,
+]
 for case in (
     [],
     [a],
@@ -79,7 +83,7 @@ np.testing.assert_allclose(
     [0.5, 0.5],
 )
 print("merge, IQR, integral OK", flush=True)
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     folder = Path(os.getenv("EXAMPLE_DIR", tmp))
     sec = core.Section("S01", [0, 10], [40, 10])
     org = opts["origin"]
@@ -164,7 +168,7 @@ for step, dec in [(0.1, 1), (0.025, 3)]:
         ctx.setFeature(feat)
         val = exp.evaluate(ctx)
         assert val == format(0 if abs(v) < 1e-10 else v, f".{dec}f"), val
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     root, m = w.run(Path(tmp), "demo", paths, **opts)
     layers = layer_tools.attach(root, m)
     for on in (True, False):
@@ -182,7 +186,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 ) == on
     pr.clear()
 print("label and grid display OK")
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     root, m = w.run(Path(tmp), "demo", paths, **opts)
     layers = layer_tools.attach(root, m)
     bed = next(v for v in layers if layer_tools.role(v) == "bed")
@@ -195,11 +199,12 @@ with tempfile.TemporaryDirectory() as tmp:
     spatial_ui.derived_layout(root, m, dest, r, True)
     assert (dest / "four.png").is_file() and (dest / "four.pdf").is_file()
     assert np.isclose(
-        r["original"]["common_m2"] - r["derived"]["common_m2"], r["removed_m2"]
+        r["original"]["common_m2"] - r["derived"]["common_m2"],
+        r["removed_m2"],
     )
     print("component selection and derived panels OK", ids, r["removed_m2"])
     pr.clear()
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     plug.drawing = None
     canvas = QgsMapCanvas()
     canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
@@ -249,7 +254,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print("map pick, cancel, layer to profile dialog preview OK")
     canvas.setLayers([])
     pr.clear()
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     ed = editor.Editor(plug)
     ed.uid.setText("S01")
     for day, y in [("A", -0.2), ("B", 0.2)]:

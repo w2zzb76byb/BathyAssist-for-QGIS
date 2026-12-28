@@ -16,7 +16,7 @@ def wait_for(predicate):
     end = monotonic() + 10
     while not predicate() and monotonic() < end:
         app.processEvents()
-        sleep(.01)
+        sleep(0.01)
     assert predicate()
 
 

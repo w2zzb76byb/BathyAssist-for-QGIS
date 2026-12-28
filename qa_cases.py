@@ -1,0 +1,15 @@
+"""Case names shared by the two QGIS Python runners."""
+
+CASES = (
+    "lod20 lod20_en agreement19 rules18 confirm18 "
+    "confirm18_en scenarios18 scenarios18_en xyz17 "
+    "preview17 preview17_en metrics17 "
+    "plan_pair plan_pair_en plan16 plan16_en tasks153 "
+    "maps15 outputs141 review14 locations13 regression123 "
+    "gui123 field12 "
+    "field_gui12 time10 review09 english "
+    "ui73 named_export import71 datum71 area_regression "
+    "area_regression_en boundary_cases v07 v06 v05 research "
+    "interaction space_test investigate install_test privacy verify "
+    "extra gui_chain boundary acceptance units21"
+).split()

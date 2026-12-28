@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import json
-import tempfile
 from pathlib import Path
 from testflow import layer_tools, opts, paths, pr, w
 from bathyassist_qgis import profiles as p, domain, overlay, lines
@@ -27,7 +27,7 @@ def fails(fn):
     raise AssertionError("did not reject")
 
 
-with tempfile.TemporaryDirectory() as folder:
+with test_dir() as folder:
     tmp = Path(folder)
     output = Path(os.getenv("RX_ART", tmp))
     sec = core.Section(**spec["section"])
@@ -179,7 +179,9 @@ with tempfile.TemporaryDirectory() as folder:
         review["components"],
         review["holes"],
     )
-    layer = lines.display(lines.detect(Path("demo/line_survey_synthetic.csv")))
+    layer = lines.display(
+        lines.detect(Path("demo/line_survey_synthetic.csv"))
+    )
     layer.selectAll()
     fixed = lines.freeze(layer, tmp)
     ls = layer_tools.attach(new, b)

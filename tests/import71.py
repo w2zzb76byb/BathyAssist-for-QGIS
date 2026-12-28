@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 from testflow import raw, water
 from unittest.mock import patch, Mock
 from qgis.PyQt.QtWidgets import (
@@ -14,7 +14,7 @@ from qgis.PyQt.QtTest import QTest
 from bathyassist_qgis import forms
 
 original = QDialog.exec
-with tempfile.TemporaryDirectory() as root:
+with test_dir() as root:
     for mode in ("raw", "water"):
         for action in ("close", "escape", "cancel", "submit"):
             plugin = Mock(directory="")
@@ -46,7 +46,11 @@ with tempfile.TemporaryDirectory() as root:
                                 (source, ""),
                             ],
                         ):
-                            for expected in ("wrong.csv", "wrong.csv", source):
+                            for expected in (
+                                "wrong.csv",
+                                "wrong.csv",
+                                source,
+                            ):
                                 buttons[0].click()
                                 assert src.text() == expected
                         with patch.object(

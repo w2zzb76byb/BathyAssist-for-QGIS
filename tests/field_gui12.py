@@ -1,6 +1,8 @@
 """Qt smoke test. QGIS host interface, file choices and \
 confirmations are simulated."""
 
+from test_dirs import test_dir
+
 from qgis.core import QgsApplication, QgsProject
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
@@ -16,7 +18,6 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.PyQt.QtCore import QTimer, Qt, QPoint
 from qgis.PyQt.QtTest import QTest
-from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest.mock import Mock, patch
 import time
@@ -113,7 +114,7 @@ if __name__ == "__main__":
         return orig(d)
 
     with (
-        TemporaryDirectory() as tmp,
+        test_dir() as tmp,
         patch.object(QDialog, "exec", enter),
         patch.object(QFileDialog, "getExistingDirectory", return_value=tmp),
         patch.object(
@@ -133,7 +134,9 @@ if __name__ == "__main__":
                 time.sleep(0.01)
             if errors:
                 raise errors[0]
-            assert not plugin.job and not warnings.called, warnings.call_args
+            assert not plugin.job and not warnings.called, (
+                warnings.call_args
+            )
 
         from bathyassist_qgis import import_tools
 
@@ -170,7 +173,9 @@ if __name__ == "__main__":
             and not raw_result["corrected"]
             and raw_result["reference"] is None
         )
-        assert raw_result["counts"]["valid"] == 121 and raw_result["lines"] > 0
+        assert (
+            raw_result["counts"]["valid"] == 121 and raw_result["lines"] > 0
+        )
         assert "未補正" in iface.activeLayer().name()
         iface.setActiveLayer(raw_layer)
         root, m = w.run(tmp, "correct", [source], water=water)
@@ -204,7 +209,8 @@ if __name__ == "__main__":
             "39.0,140.0,2,1796083200000\n39.0001,140.0001,2,1796083201000\n"
         )
         second = (
-            "39.03,140.03,2,1796083202000\n39.0301,140.0301,2,1796083203000\n"
+            "39.03,140.03,2,1796083202000\n"
+            "39.0301,140.0301,2,1796083203000\n"
         )
         for file_name, content in [
             ("disabled.csv", first),

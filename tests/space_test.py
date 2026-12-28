@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 from pathlib import Path
 from qgis.core import QgsCoordinateReferenceSystem, QgsPointXY
 from testflow import app, layer_tools, opts, paths, pr, raw, sf, w, water
@@ -55,7 +55,9 @@ def run(base):
     ring = [[0, 0], [10, 0], [10, 10], [0, 10]]
     with policy.scope(False, True):
         assert sf.point_masks(xy, sf.Options(), ring, [])[2][0]
-        assert not sf.point_masks(xy, sf.Options(isolate=0), ring, [])[2].any()
+        assert not sf.point_masks(xy, sf.Options(isolate=0), ring, [])[
+            2
+        ].any()
     assert not sf.point_masks(xy, sf.Options(), ring, [])[2][0]
     print("population effects, duplicate XY, isolate off OK")
     path = base / "zero.csv"
@@ -79,14 +81,17 @@ def run(base):
             base, "single", [f], allow_zero=allow, opt=sf.Options(h=0.5)
         )
         assert (
-            mm["area"]["inputs"][0]["counts"]["valid"] == len(rows) - 1 + allow
+            mm["area"]["inputs"][0]["counts"]["valid"]
+            == len(rows) - 1 + allow
         )
         rejected(lambda: w.validate(output))
         assert w.manifest(output / "manifest.json")["allow_zero"] == allow
         (output / "manifest.json").write_text("{}")
         rejected(lambda: w.manifest(output / "manifest.json"))
     assert not w.c._is_valid_xy(0, 0) and w.c._is_valid_xy(0, 1)
-    print("zero policy raw -> GPKG -> correction -> single, inputs retained")
+    print(
+        "zero policy raw -> GPKG -> correction -> single, inputs retained"
+    )
     inputs = [
         sf.read_area(sp.core.load_survey(file, "area"), opts["origin"])
         for file in paths
@@ -98,12 +103,16 @@ def run(base):
     )
     for values in z:
         assert (
-            np.isfinite(values).any() and not np.isfinite(values[~mask]).any()
+            np.isfinite(values).any()
+            and not np.isfinite(values[~mask]).any()
         )
         assert not np.isfinite(values[q[:, 0] > 41]).any()
         assert not np.isfinite(
             values[
-                (q[:, 0] > 4) & (q[:, 0] < 8) & (q[:, 1] > 4) & (q[:, 1] < 8)
+                (q[:, 0] > 4)
+                & (q[:, 0] < 8)
+                & (q[:, 1] > 4)
+                & (q[:, 1] < 8)
             ]
         ).any()
     print("concave polygon, hole and expanded outer mask passed")
@@ -182,7 +191,7 @@ def run(base):
     print("slope, two islands, masked contours OK")
 
 
-with tempfile.TemporaryDirectory() as temp:
+with test_dir() as temp:
     run(Path(temp))
 pr.clear()
 app.exitQgis()

@@ -1,7 +1,8 @@
 """Public fixtures only. End-to-end QA for nonstandard \
 data and corrected depths."""
 
-import tempfile
+from test_dirs import test_dir
+
 from pathlib import Path
 from testflow import layer_tools, opts, paths, pr, raw, sf, w, water
 import csv
@@ -35,7 +36,7 @@ def table(p):
         return list(csv.DictReader(f))
 
 
-with tempfile.TemporaryDirectory() as td:
+with test_dir() as td:
     parent = Path(td)
     src = parent / "observations.csv"
     start = 1796083200000
@@ -54,7 +55,9 @@ with tempfile.TemporaryDirectory() as td:
         "39,140",
     ]
     src.write_text(
-        "".join(f"{v},2,15,{start + i * 1000}\n" for i, v in enumerate(coords))
+        "".join(
+            f"{v},2,15,{start + i * 1000}\n" for i, v in enumerate(coords)
+        )
     )
     for version in (0, 1, 2):
         dest, m = w.run(
@@ -70,7 +73,9 @@ with tempfile.TemporaryDirectory() as td:
             partial=3, missing=2, invalid=2, range=1, zero_pair=1
         )
         rows = table(dest / s["csv"])
-        assert rows[1]["latitude"] == "" and float(rows[1]["longitude"]) == 140
+        assert (
+            rows[1]["latitude"] == "" and float(rows[1]["longitude"]) == 140
+        )
         assert all(
             r["gps_valid"] == "0" and r["same_xy_count"] == "0"
             for r in rows[:9]
@@ -186,7 +191,8 @@ with tempfile.TemporaryDirectory() as td:
     assert io.clock("9:35") == 34500
     assert core.parse_time("2026-12-01T00:00:00", dt.timezone.utc) == start
     assert (
-        core.parse_time("2026-12-01T09:00:00+09:00", dt.timezone.utc) == start
+        core.parse_time("2026-12-01T09:00:00+09:00", dt.timezone.utc)
+        == start
     )
     print("Date, timezone, unit, water chronology and missing rows OK")
 
@@ -235,7 +241,9 @@ with tempfile.TemporaryDirectory() as td:
         and meta["lines"] > 0
         and meta["reference_field"] == "reference_level_m"
     )
-    assert gdal.Open(str(folder / "depth_m.tif")).GetGeoTransform()[1] == 0.25
+    assert (
+        gdal.Open(str(folder / "depth_m.tif")).GetGeoTransform()[1] == 0.25
+    )
     layers = depth_ui.register(result)
     assert layers[0][0].labelsEnabled() and layers[-1][0].isValid()
     from bathyassist_qgis import depth_print
@@ -313,7 +321,9 @@ with tempfile.TemporaryDirectory() as td:
     assert err < 1e-7, err
     db = ogr.Open(str(folder / "isobaths.gpkg"))
     assert db.GetLayer(0).GetFeatureCount() == meta["lines"] > 0
-    hole = ogr.CreateGeometryFromWkt("POLYGON ((-1 -1,1 -1,1 1,-1 1,-1 -1))")
+    hole = ogr.CreateGeometryFromWkt(
+        "POLYGON ((-1 -1,1 -1,1 1,-1 1,-1 -1))"
+    )
     for line in db.GetLayer(0):
         geom = line.GetGeometryRef()
         assert not geom.Intersects(hole)
