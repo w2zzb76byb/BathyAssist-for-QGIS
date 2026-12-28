@@ -96,6 +96,7 @@ def display(bundle):
     points = QgsVectorLayer(
         "Point?crs=EPSG:4326&field=row:integer", _t("測点"), "memory"
     )
+    points.setCustomProperty("bathyassist/points_sha", s.sha256)
     track = QgsVectorLayer(
         "LineString?crs=EPSG:4326",
         _t("記録順の軌跡（移動を含む）"),
@@ -582,7 +583,9 @@ def decorate(layer, color):
     s = QgsPalLayerSettings()
     s.fieldName = "uid"
     s.placement = Qgis.LabelPlacement.Line
+    from .fonts import label_font
     fmt = QgsTextFormat()
+    fmt.setFont(label_font(10))
     fmt.setColor(QColor(color))
     fmt.setSize(10)
     buf = fmt.buffer()

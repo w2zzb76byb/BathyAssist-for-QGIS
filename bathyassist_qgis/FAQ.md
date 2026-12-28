@@ -1,6 +1,16 @@
 # FAQ / よくある質問・既知の問題
 
-> **0.15.3 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+### 0.20.0　検出限界
+
+「05」で確定比較か反復比較を計算し、右端の「検出限界」タブを開きます。「04」の河床面は積算閾値を使います。初期設定はオフです。手動または標準不確かさから計算した閾値を使い、適用前後の堆積と侵食を5段階で確認できます。[計算・出力・人工例](MINLOD.md)を参照してください。
+
+反復は「開始」「終了」に 090113 または 09:01:13 と入力できます。開始と終了の両方を含みます。A の終了より後に B を開始してください。
+
+### 0.20.0　Minimum level of detection
+
+Open minLoD after a confirmed comparison or a repeat in 05. For bed surfaces use the integration threshold in 04. Choose a manual limit in metres or propagate standard uncertainties. Compare five thresholds on fixed support. See [method and exports](MINLOD.md). Repeat windows accept 090113 or 09:01:13 and include both ends.
+
+> **0.20.0 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
 > **0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
@@ -17,7 +27,7 @@
 - **RX99** Retry the artificial demo in a fresh profile. 出力を使う前に新規プロファイルで人工例を再確認。
 - **Reporting** Share only the BathyAssist RX line after review. Never attach raw files, project files, screenshots, full logs, paths or coordinates. 公開Issueには人工例の再現手順と確認したRX行だけを記載。診断JSON、端末内詳細、地図や実測結果の添付禁止。
 
-## 0.15.3
+## 0.20.0
 
 - **No depth map / 水深図が作れない**　Choose a raw or corrected area survey with at least three non-collinear positions. 面測量の生測深点または補正済み測点を選択します。正の水深を持つ異なる座標が3点以上必要です。補正済みの場合は基準と水位範囲も確認します。一直線上の測点では面を作れません。水温がなければ音速補正をオフにします。
 - **Check figures / 確認図**　In 03 enable A4 output. 03でA4出力を選び、新しい出力フォルダの print 内を確認してください。印刷に失敗した場合も、先に保存した地図ファイルは残ります。

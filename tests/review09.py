@@ -1,17 +1,24 @@
 """Run against the extracted installer in an isolated QGIS session."""
 
+from test_dirs import test_dir
+
 from dataclasses import asdict
 from io import BytesIO
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from warnings import catch_warnings, simplefilter
 from zipfile import ZipFile, ZIP_DEFLATED
 
 import numpy as np
-from qgis.core import Qgis, QgsApplication, QgsFeature, QgsGeometry, QgsProject
+from qgis.core import (
+    Qgis,
+    QgsApplication,
+    QgsFeature,
+    QgsGeometry,
+    QgsProject,
+)
 from qgis.PyQt.QtWidgets import QMainWindow
 
 from bathyassist_qgis import classFactory, workflow
@@ -106,9 +113,9 @@ def water_checks(engine):
     ):
         tz, label, col = engine.parse_timezone(zone)
         assert label == "UTC+09:00" and col == field
-        assert [r["time_unix_ms"] for r in read(package(parts), tz, col)] == [
-            r["time_unix_ms"] for r in expected
-        ]
+        assert [
+            r["time_unix_ms"] for r in read(package(parts), tz, col)
+        ] == [r["time_unix_ms"] for r in expected]
     paths = [Path(d, "same", "a.csv") for d in ("one", "two")]
     with patch("os.path.commonpath", side_effect=ValueError):
         labels = engine.build_display_source_names(paths)
@@ -149,7 +156,9 @@ def grid_checks(root):
         return (
             root,
             dict(
-                area=area, cache=name, files={name: workflow.sha(root / name)}
+                area=area,
+                cache=name,
+                files={name: workflow.sha(root / name)},
             ),
             0,
         )
@@ -196,7 +205,7 @@ if __name__ == "__main__":
     try:
         for engine in (correction16, correction19):
             water_checks(engine)
-        with TemporaryDirectory() as tmp:
+        with test_dir() as tmp:
             grid_checks(Path(tmp))
         manual_check()
     finally:

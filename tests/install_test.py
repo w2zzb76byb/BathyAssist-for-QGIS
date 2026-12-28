@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 import sys
 import runpy
 from pathlib import Path
@@ -7,16 +7,15 @@ from qgis.core import QgsApplication
 from qgis.PyQt.QtWidgets import QMainWindow
 from qgis import utils
 
-with tempfile.TemporaryDirectory() as d:
+with test_dir() as d:
     app = QgsApplication([], False, d)
     app.initQgis()
     folder = Path(d) / "python/plugins"
-    runpy.run_path(
-        str(
-            Path(QgsApplication.prefixPath())
-            / "share/qgis/python/pyplugin_installer/unzip.py"
-        )
-    )["unzip"](sys.argv[1], str(folder))
+    relative = "pyplugin_installer/unzip.py"
+    installer = Path(utils.__file__).resolve().parents[1] / relative
+    if not installer.is_file():
+        installer = Path(QgsApplication.pkgDataPath()) / "python" / relative
+    runpy.run_path(str(installer))["unzip"](sys.argv[1], str(folder))
     sys.path.insert(0, str(folder))
     utils.plugin_paths = [str(folder)]
     utils.iface = Mock()

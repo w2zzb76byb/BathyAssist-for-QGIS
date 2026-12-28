@@ -1,8 +1,9 @@
 """B01-B10. Full WGS84 input and local EN output checks, \
 with independent OGR areas."""
 
+from test_dirs import test_dir
+
 from pathlib import Path
-import tempfile
 import csv
 import json
 import os
@@ -45,7 +46,9 @@ square = rect(0, 0, 4, 4)
 triangle = [(0.04, 0.04), (4.12, 0.04), (0.04, 4.12)]
 full = samples(0.03, 0.03, 3.97, 3.97)
 tri = [
-    (0.06 + i * 0.4, 0.06 + j * 0.4) for i in range(11) for j in range(11 - i)
+    (0.06 + i * 0.4, 0.06 + j * 0.4)
+    for i in range(11)
+    for j in range(11 - i)
 ]
 cases = [
     ("B01", [square], full, 0.5, 0.2),
@@ -204,7 +207,9 @@ def run(root, case):
         assert audit == w.read(derived / "derived.json")["boundary_audit"]
         assert (
             audit
-            == w.manifest(folder / "manifest.json")["area"]["boundary_audit"]
+            == w.manifest(folder / "manifest.json")["area"][
+                "boundary_audit"
+            ]
         )
         np.testing.assert_allclose(
             [
@@ -279,26 +284,31 @@ def run(root, case):
         assert all(
             not ((1.12 < x < 2.88) and (1.12 < y < 2.88))
             for x, y in [
-                (f["east_m"], f["north_m"]) for f in grid if f["support"] == 3
+                (f["east_m"], f["north_m"])
+                for f in grid
+                if f["support"] == 3
             ]
         )
     if key == "B06" and w.VERSION != "0.6-alpha":
         # Source and derived products have distinct accounting after an island
         # removal.
-        no_cells, dropped = spatial.export(folder, m, exclude=[1], panels=True)
+        no_cells, dropped = spatial.export(
+            folder, m, exclude=[1], panels=True
+        )
         assert (
             dropped["derived"]["common_m2"] == 0
             and dropped["derived"]["net_m3"] is None
         )
         assert dropped["boundary_audit"]["counted_outside_m2"] == 0
         assert (
-            abs(dropped["boundary_audit"]["uncovered_inside_m2"] - 1.2) < 1e-7
+            abs(dropped["boundary_audit"]["uncovered_inside_m2"] - 1.2)
+            < 1e-7
         )
         assert (
             abs(
-                w.manifest(folder / "manifest.json")["area"]["boundary_audit"][
-                    "counted_outside_m2"
-                ]
+                w.manifest(folder / "manifest.json")["area"][
+                    "boundary_audit"
+                ]["counted_outside_m2"]
                 - 0.8
             )
             < 1e-7
@@ -324,7 +334,7 @@ def run(root, case):
 def main():
     app = QgsApplication([], False)
     app.initQgis()
-    with tempfile.TemporaryDirectory() as tmp:
+    with test_dir() as tmp:
         rows = [run(Path(tmp) / c[0], c) for c in cases]
         if os.getenv("RX_ART"):
             with (Path(os.environ["RX_ART"]) / "boundary_results.csv").open(

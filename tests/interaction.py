@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 from pathlib import Path
 from qgis.core import QgsCoordinateReferenceSystem, QgsPointXY, QgsRectangle
 from testflow import app, pr
@@ -40,7 +40,7 @@ def event(x, y, button=Qt.MouseButton.RightButton):
     p.drawing.canvasReleaseEvent(e)
 
 
-with tempfile.TemporaryDirectory() as t:
+with test_dir() as t:
     p.directory = t
     for key in ("single", "area", "batch"):
         QTimer.singleShot(10, click)
@@ -85,7 +85,9 @@ with tempfile.TemporaryDirectory() as t:
         )
         QTest.mouseMove(canvas.viewport(), QPoint(170, 150))
         QTest.mouseRelease(
-            canvas.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(170, 150)
+            canvas.viewport(),
+            Qt.MouseButton.LeftButton,
+            pos=QPoint(170, 150),
         )
         app.processEvents()
         assert canvas.extent().center() != before and tool.points == [
@@ -132,6 +134,8 @@ with tempfile.TemporaryDirectory() as t:
     QTimer.singleShot(10, click)
     forms.process(p, "area")
     p.unload()
-    assert canvas.mapTool() == pan and len(list(Path(t).glob("*.gpkg"))) == 6
+    assert (
+        canvas.mapTool() == pan and len(list(Path(t).glob("*.gpkg"))) == 6
+    )
     pr.clear()
 app.exitQgis()

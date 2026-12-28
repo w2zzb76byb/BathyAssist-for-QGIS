@@ -1,7 +1,8 @@
 """Real QGIS widgets, grid providers and layouts, with an \
 offscreen interface."""
 
-import tempfile
+from test_dirs import test_dir
+
 import os
 import shutil
 from pathlib import Path
@@ -84,10 +85,12 @@ def test_datum(root, pts, p):
             root, item, "D", "", "", "", True, confirmed=False
         )
         assert (
-            not m["evidence"] and m["datum_revision"]["confirmed_utc"] is None
+            not m["evidence"]
+            and m["datum_revision"]["confirmed_utc"] is None
         )
         assert (
-            m["datum_revision"]["state"] == "name_only" and m["datum"] == "D"
+            m["datum_revision"]["state"] == "name_only"
+            and m["datum"] == "D"
         )
         assert not domain_ready(m)
         changed.extend(L.attach(target, m))
@@ -181,7 +184,8 @@ def test_inputs(root, ls, p):
         assert a.currentData() is None and b.currentData() is None
         ids = [a.itemData(i) for i in range(1, a.count())]
         dt = [
-            project.mapLayer(i).customProperty("bathyassist/date") for i in ids
+            project.mapLayer(i).customProperty("bathyassist/date")
+            for i in ids
         ]
         assert dt == sorted(dt)
         h = d.findChild(QLineEdit, "option_h")
@@ -193,7 +197,8 @@ def test_inputs(root, ls, p):
         choose(b, pts[1])
         click(d, "⇄")
         assert (
-            a.currentData() == pts[1].id() and b.currentData() == pts[0].id()
+            a.currentData() == pts[1].id()
+            and b.currentData() == pts[0].id()
         )
         choose(a, beds[0])
         go = next(
@@ -216,17 +221,20 @@ def test_inputs(root, ls, p):
             if b.text() in ("解除", "地図で描く", "頂点編集（別名）")
         )
         assert (
-            d.findChild(QLineEdit, "option_datum").text() == "SYNTHETIC_DATUM"
+            d.findChild(QLineEdit, "option_datum").text()
+            == "SYNTHETIC_DATUM"
         )
         eps.setText("0.1")
         click(d, "⇄")
         assert (
-            b.currentData() == beds[0].id() and a.currentData() == beds[1].id()
+            b.currentData() == beds[0].id()
+            and a.currentData() == beds[1].id()
         )
         click(d, "⇄")
         go.click()
         assert (
-            a.currentData() == beds[0].id() and b.currentData() == beds[1].id()
+            a.currentData() == beds[0].id()
+            and b.currentData() == beds[1].id()
         )
         choose(a, pts[0])
         choose(b, pts[1])
@@ -351,13 +359,17 @@ def test_coordinates(folder, m, layers):
                 if mask[i]
                 else -1
             )
-            assert expect == codes[r, c] == f["support"] == values[-1 - r, c]
+            assert (
+                expect == codes[r, c] == f["support"] == values[-1 - r, c]
+            )
             assert abs(gt[0] + (c + 0.5) * gt[1] - f["east_m"]) < 1e-9
             assert (
                 abs(gt[3] + (len(values) - r - 0.5) * gt[5] - f["north_m"])
                 < 1e-9
             )
-            assert QColor(*map(int, rgb[-1 - r, c])).name() == palette[expect]
+            assert (
+                QColor(*map(int, rgb[-1 - r, c])).name() == palette[expect]
+            )
     shader = rs[-1].renderer().shader().rasterShaderFunction()
     assert [
         (int(k.value), k.color.name(), k.label)
@@ -425,7 +437,9 @@ def test_windows(p, change, root):
             assert not modal.called and len(records) == i + 1
             win, view, bar, layout = records[-1]
             assert win.activated == win.raised == 1 and view.fits >= 1
-            assert not win.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+            assert (
+                not win.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+            )
             assert win.isVisible() and bar.currentItem() is not None
             with patch(
                 "bathyassist_qgis.outputs.QDesktopServices.openUrl",
@@ -462,7 +476,9 @@ def test_windows(p, change, root):
             names.append(layout.name())
             win.close()
             app.processEvents()
-    assert len(set(names)) == 5 and not p.iface.messageBar().pushWarning.called
+    assert (
+        len(set(names)) == 5 and not p.iface.messageBar().pushWarning.called
+    )
     outputs = sorted(root.glob("*_four*"))
     assert len(outputs) == 5
     for d in outputs:
@@ -472,7 +488,8 @@ def test_windows(p, change, root):
 
         def pixel(x, y):
             return image.pixelColor(
-                round(image.width() * x / 297), round(image.height() * y / 210)
+                round(image.width() * x / 297),
+                round(image.height() * y / 210),
             ).name()
 
         assert (
@@ -511,7 +528,9 @@ def test_orientation(root):
             )
             areas.append(int(np.isfinite(z[0]).sum()) * 0.25)
     assert areas == [16.0, 4.0, 16.0, 16.0], areas
-    outer, hole = ba.oriented([square[::-1], rect(1, 1, 3, 3)[::-1]], True)[0]
+    outer, hole = ba.oriented([square[::-1], rect(1, 1, 3, 3)[::-1]], True)[
+        0
+    ]
     assert core.inside_region(
         np.array([[0.0, 2.0], [1.0, 2.0], [0.5, 0.5], [2.0, 2.0]]),
         outer,
@@ -587,19 +606,25 @@ def test_orientation(root):
             np.array([[0.0, 0.0], [4.0, 0.0], [2.0, 4.0]]), outer, [hole]
         )
     _, reuse = w.run(
-        root, "area", inputs, **opts, beds=[(folder, meta, i) for i in (0, 1)]
+        root,
+        "area",
+        inputs,
+        **opts,
+        beds=[(folder, meta, i) for i in (0, 1)],
     )
     assert (
         reuse["area"]["edge_policy"] == "ccw"
         and reuse["area"]["selected_summary"]["common_m2"] == 16.0
     )
     print(
-        "B11 reversed square, legacy/CCW m2", areas, "and saved CCW policy OK"
+        "B11 reversed square, legacy/CCW m2",
+        areas,
+        "and saved CCW policy OK",
     )
 
 
 def test_audit():
-    with tempfile.TemporaryDirectory() as tmp:
+    with test_dir() as tmp:
         # Small exclusion inside a cell, away from its centre. Both signs and
         # strict threshold.
         q = np.array([[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]])
@@ -637,7 +662,7 @@ def test_audit():
         )
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     p = classFactory(Mock())
     p.iface.mainWindow.return_value = QMainWindow()
     p.initGui()
@@ -668,7 +693,8 @@ with tempfile.TemporaryDirectory() as tmp:
             (q[:, 0] > 10) & (q[:, 0] < 13) & (q[:, 1] > 5) & (q[:, 1] < 8)
         )
         assert (
-            np.array_equal(codes.ravel() == -1, expect) and expect.sum() == 36
+            np.array_equal(codes.ravel() == -1, expect)
+            and expect.sum() == 36
         )
     raster = sc.north_up(codes)
     for key, color, label in sc.CLASSES:

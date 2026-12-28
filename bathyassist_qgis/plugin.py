@@ -12,6 +12,8 @@ class Plugin:
     def __init__(self, iface):
         self.iface = iface
         self.actions = []
+        self.section_actions = []
+        self.saving_sections = False
         self.job = None
         self.running_item = None
         self._busy_item = None
@@ -95,6 +97,10 @@ class Plugin:
                 [
                     (_t("測線の選択・統合・編集"), "editor"),
                     (_t("研究断面・単日と比較"), "sections"),
+                    (
+                        bi("計画測線の人工デモ", "Survey plan demo"),
+                        "plan_demo",
+                    ),
                     (_t("測線候補を検出"), "detect"),
                     (_t("手動測線を追加"), "manual"),
                     (_t("選択候補を反転"), "reverse"),
@@ -132,7 +138,10 @@ class Plugin:
                 group = self.menu.addMenu(label)
                 action = group.menuAction()
                 for title, key in children:
-                    group.addAction(title).triggered.connect(
+                    child = group.addAction(title)
+                    if key in ("rename", "freeze"):
+                        self.section_actions.append(child)
+                    child.triggered.connect(
                         lambda checked=False, m=key: self.guard(m)
                     )
             else:
@@ -157,9 +166,9 @@ class Plugin:
 
     @property
     def directory(self):
-        return QgsProject.instance().readEntry("BathyAssist", "/workRoot", "")[
-            0
-        ]
+        return QgsProject.instance().readEntry(
+            "BathyAssist", "/workRoot", ""
+        )[0]
 
     @directory.setter
     def directory(self, value):
@@ -234,8 +243,10 @@ class Plugin:
             if self.job is not job or self.running_item is not item:
                 timer.stop()
                 return
-            minutes, seconds = divmod(int(monotonic()-started), 60)
-            stage = bi("中断中", "Cancelling") if job.isCanceled() else state[0]
+            minutes, seconds = divmod(int(monotonic() - started), 60)
+            stage = (
+                bi("中断中", "Cancelling") if job.isCanceled() else state[0]
+            )
             item.setText(
                 f"{stage}   {job.progress():.0f}%   {minutes:02}:{seconds:02}"
             )
@@ -272,6 +283,7 @@ class Plugin:
         for action in self.actions:
             self.iface.removePluginMenu("BathyAssist", action)
         self.actions.clear()
+        self.section_actions.clear()
         self.menu.deleteLater()
 
     def guard(self, mode, handoff=()):
@@ -289,9 +301,15 @@ class Plugin:
             from .datum import dialog
 
             return dialog(self)
-        if mode in ("editor", "sections", "style") and self.job:
+        if (
+            mode in ("editor", "sections", "style", "plan_demo")
+            and self.job
+        ):
             return self._notify_busy()
-        if mode in ("editor", "sections", "style") and self.drawing:
+        if (
+            mode in ("editor", "sections", "style", "plan_demo")
+            and self.drawing
+        ):
             raise ValueError(
                 _t("描画または処理を終えてから開始してください。")
             )
@@ -303,6 +321,10 @@ class Plugin:
             from .display_grid import dialog as style_dialog
 
             return style_dialog(self)
+        if mode == "plan_demo":
+            from .plan_demo import open_demo
+
+            return open_demo(self)
         if mode == "editor":
             from .editor import Editor
 
@@ -315,24 +337,18 @@ class Plugin:
         if mode == "sections":
             from .profiles import dialog
 
-            return dialog(self)
+            return dialog(self, handoff[0]) if handoff else dialog(self)
         if mode == "about":
-            from qgis.core import Qgis
-            from qgis.PyQt.QtCore import QT_VERSION_STR, PYQT_VERSION_STR
+            from .about import AboutDialog
 
-            QMessageBox.about(
+            box = AboutDialog(
                 self.iface.mainWindow(),
-                "BathyAssist for QGIS",
-                _t(
-                    "BathyAssist for QGIS  0.15.3\nAuthor: Ryuna Abe\n"
-                    "Development assistance: ChatGPT (OpenAI)\n"
-                    "Experimental |"
-                    " 研究用・個別対応の保証なし\nQGIS {0}  ｜  Qt {1}  ｜ "
-                    " PyQt {2}\nCore 0.2.9-beta  /  測深補正"
-                    " 3.1.16・3.1.19\n研究用試作版。"
-                    "基準・支持範囲と除外点を確認してください。"
-                ).format(Qgis.QGIS_VERSION, QT_VERSION_STR, PYQT_VERSION_STR),
+                "Author: Ryuna Abe\nDevelopment assistance: ChatGPT (OpenAI)",
             )
+            try:
+                box.exec()
+            finally:
+                box.deleteLater()
             return
         if mode == "cancel":
             if getattr(self, "drawing", None):
@@ -347,9 +363,11 @@ class Plugin:
         if self.job:
             return self._notify_busy()
         from . import analysis, lines, workflow, forms
+
         win = self.iface.mainWindow()
         if mode == "site_zoom":
             from . import layers as binding, site_zoom
+
             active = self.iface.activeLayer()
             if binding.role(active) != "raw":
                 raise ValueError(
@@ -359,16 +377,24 @@ class Plugin:
                     )
                 )
             if not binding.original(active)[1]["info"].get("gps"):
-                raise ValueError(bi("座標が有効な測点がありません。", "No valid locations."))
+                raise ValueError(
+                    bi(
+                        "座標が有効な測点がありません。",
+                        "No valid locations.",
+                    )
+                )
             return site_zoom.zoom(self, active)
         if mode == "mapping":
             from .mapping_ui import dialog
+
             return dialog(self)
         if mode == "review":
             from .review import dialog
+
             return dialog(self)
         if mode == "isobaths":
             from .depth_ui import dialog
+
             return dialog(self)
         layer = self.iface.activeLayer()
         if mode in (
@@ -486,34 +512,25 @@ class Plugin:
             return self.iface.setActiveLayer(lines.import_candidates(layer))
         if mode == "reverse":
             return lines.reverse(layer)
-        if mode == "rename":
-            copy = lines.rename_copy(layer)
-            names = lines.naming(win, copy)
-            if names:
-                folder = QFileDialog.getExistingDirectory(
-                    win, _t("改名した確定線の保存先（元の測線は保持）")
+        if mode in ("rename", "freeze"):
+            from .confirmation import confirm
+
+            if self.saving_sections:
+                return
+            if mode == "rename":
+                return confirm(
+                    self, win, lines.rename_copy(layer), [], [], rename=True
                 )
-                if folder:
-                    self.iface.setActiveLayer(
-                        lines.freeze(copy, Path(folder), names)
-                    )
-            return
-        if mode == "freeze":
-            names = lines.naming(win, layer)
-            if names:
-                folder = QFileDialog.getExistingDirectory(
-                    win, _t("確定線の保存先")
-                )
-                if folder:
-                    pairs = [(layer, f) for f in layer.selectedFeatures()]
-                    self.iface.setActiveLayer(
-                        lines.freeze(layer, Path(folder), names)
-                    )
-                    overlay.retire(pairs, [layer])
-                    self.clear_notice()
-            return
+            pairs = (
+                [(layer, f) for f in layer.selectedFeatures()]
+                if layer
+                else []
+            )
+            return confirm(self, win, layer, pairs, [layer])
         if mode == "draft":
-            folder = QFileDialog.getExistingDirectory(win, _t("候補の保存先"))
+            folder = QFileDialog.getExistingDirectory(
+                win, _t("候補の保存先")
+            )
             if folder:
                 QMessageBox.information(
                     win,
@@ -540,7 +557,9 @@ class Plugin:
                     )
                 )
             if not layer or layer.id() not in self.originals:
-                raise ValueError(_t("検出時の候補レイヤを選択してください。"))
+                raise ValueError(
+                    _t("検出時の候補レイヤを選択してください。")
+                )
             return self.add_lines(self.originals[layer.id()])
         return forms.process(
             self, "import" if mode == "import_points" else mode, handoff

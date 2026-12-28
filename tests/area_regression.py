@@ -1,10 +1,11 @@
 """Run against either release in a separate QGIS Python process."""
 
+from test_dirs import test_dir
+
 import csv
 import json
 import hashlib
 import os
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
@@ -136,10 +137,14 @@ def run(root):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as temp:
+    with test_dir() as temp:
         results = run(Path(temp))
         baseline = json.loads(
-            Path(__file__).with_name("linux06.json").read_text(encoding="utf8")
+            Path(__file__)
+            .with_name(
+                "windows020.json" if os.name == "nt" else "linux06.json"
+            )
+            .read_text(encoding="utf8")
         )
         for key, row in results.items():
             assert (
@@ -152,7 +157,10 @@ if __name__ == "__main__":
             )
             for name in ["deposit_m3", "erosion_m3", "net_m3", "common_m2"]:
                 assert (
-                    abs(row["summary"][name] - baseline[key]["summary"][name])
+                    abs(
+                        row["summary"][name]
+                        - baseline[key]["summary"][name]
+                    )
                     < 1e-10
                 )
         for key in ("manual", "reuse", "threshold"):
@@ -162,11 +170,13 @@ if __name__ == "__main__":
             )
         print(
             i18n.LANGUAGE,
-            "0.6 Linux goldens OK. Byte-identical "
+            "Platform-specific reference OK. Byte-identical "
             "coordinates, mask and elevations for all six runs.",
         )
         if os.getenv("RX_ART"):
-            (Path(os.environ["RX_ART"]) / "area_regression.json").write_text(
+            (
+                Path(os.environ["RX_ART"]) / "area_regression.json"
+            ).write_text(
                 json.dumps(
                     results,
                     indent=2,

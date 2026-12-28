@@ -51,7 +51,9 @@ def tag(layer, m, role, index):
             layer.setCustomProperty(
                 "bathyassist/datum", m.get("datum") or _t("未登録")
             )
-            layer.setCustomProperty("bathyassist/reference", datum_status(m))
+            layer.setCustomProperty(
+                "bathyassist/reference", datum_status(m)
+            )
     layer.setReadOnly(True)
 
 
@@ -73,7 +75,9 @@ def checked(layer):
             )
         )
     if layer.subsetString():
-        raise ValueError(layer.name() + _t(" のフィルタを解除してください。"))
+        raise ValueError(
+            layer.name() + _t(" のフィルタを解除してください。")
+        )
     if not layer.crs().isValid():
         raise ValueError(
             layer.name() + _t(" の座標参照系を元資料で確認してください。")
@@ -194,7 +198,10 @@ def attach(root, m):
                 + s["survey_id"][:5],
             )
             st.remember(
-                map_layer, m["surveys"], map_layer.name()[len(s["date"]):], i
+                map_layer,
+                m["surveys"],
+                map_layer.name()[len(s["date"]):],
+                i,
             )
             st.remember(
                 group,
@@ -234,7 +241,48 @@ def attach(root, m):
                 st.remember(
                     map_layer, m["surveys"], suffix, j if j < 2 else -1
                 )
-            group = project.layerTreeRoot().findLayer(layers[0].id()).parent()
+            group = (
+                project.layerTreeRoot().findLayer(layers[0].id()).parent()
+            )
+            if m["area"].get("minlod"):
+                from .i18n import bi
+                from qgis.core import QgsFillSymbol
+
+                limit = m["area"]["minlod"]["settings"]["threshold_m"]
+                extra = QgsVectorLayer(
+                    str(w.resolve(root, m, m["grid"])),
+                    f"minLoD  ±{limit * 1000:.6g} mm   " + m["run_id"][:5],
+                    "ogr",
+                )
+                if (
+                    not extra.isValid()
+                    or extra.fields().indexOf("lod_class") < 0
+                ):
+                    raise ValueError(
+                        bi(
+                            "検出限界の格子を確認してください。",
+                            "Missing minLoD fields.",
+                        )
+                    )
+                root_rule = QgsRuleBasedRenderer.Rule(None)
+                for value, label, color in (
+                    (1, bi("堆積", "Deposit"), "#b14e22"),
+                    (-1, bi("侵食", "Erosion"), "#285ab0"),
+                    (0, bi("閾値内", "Within limit"), "#c1d1d7"),
+                ):
+                    symbol = QgsFillSymbol.createSimple(
+                        {"color": color, "outline_style": "no"}
+                    )
+                    rule = QgsRuleBasedRenderer.Rule(symbol)
+                    rule.setFilterExpression(f'"lod_class" = {value}')
+                    rule.setLabel(label)
+                    root_rule.appendChild(rule)
+                extra.setRenderer(QgsRuleBasedRenderer(root_rule))
+                extra.setReadOnly(True)
+                tag(extra, m, "minlod", -1)
+                project.addMapLayer(extra, False)
+                created.append(extra)
+                group.insertLayer(0, extra).setItemVisibilityChecked(False)
             st.remember(
                 group,
                 m["surveys"],
@@ -283,10 +331,13 @@ def figure_files(layer, kind="four", dpi=300):
                 map_layer
                 for map_layer in QgsProject.instance().mapLayers().values()
                 if role(map_layer) in ("bed", "change", "support")
-                and map_layer.customProperty("bathyassist/run") == m["run_id"]
+                and map_layer.customProperty("bathyassist/run")
+                == m["run_id"]
             ]
             by_index = {
-                int(map_layer.customProperty("bathyassist/index")): map_layer
+                int(
+                    map_layer.customProperty("bathyassist/index")
+                ): map_layer
                 for map_layer in candidates
             }
             if set(by_index) != {0, 1, 2, 3}:
@@ -322,7 +373,9 @@ def figure_files(layer, kind="four", dpi=300):
                         limit = meta["limit"] or 0
                         tmp_layer = view.styled(
                             root / m["grid"],
-                            ["before_m", "after_m", "delta_m", "support"][j],
+                            ["before_m", "after_m", "delta_m", "support"][
+                                j
+                            ],
                             "temp",
                             meta["range"] if j < 2 else [-limit, limit],
                             [view.BED, view.BED, view.CHANGE, view.SUPPORT][
@@ -354,7 +407,9 @@ def figure_files(layer, kind="four", dpi=300):
                         map_layer.setOpacity(alpha)
         else:
             if "sections" not in m:
-                raise ValueError(_t("05 の断面解析結果を指定してください。"))
+                raise ValueError(
+                    _t("05 の断面解析結果を指定してください。")
+                )
             labels = view.profile_charts(
                 out, meta, w.resolve(root, m, m["sections"])
             )
@@ -372,10 +427,14 @@ def figure_files(layer, kind="four", dpi=300):
                 _t("保存先名が重複しました。再実行してください。")
             )
         out.rename(root / name)
-    return root / name, layout, [
-        (f"{i:03}   {uid}", f"{name}_{i:03}")
-        for i, uid in enumerate(labels, 1)
-    ]
+    return (
+        root / name,
+        layout,
+        [
+            (f"{i:03}   {uid}", f"{name}_{i:03}")
+            for i, uid in enumerate(labels, 1)
+        ],
+    )
 
 
 def polygon(layer, exclude):
@@ -401,7 +460,9 @@ def polygon(layer, exclude):
         [[QgsPointXY(x, y) for y, x in r + [r[0]]] for r in rings]
     )
     if not g.isGeosValid():
-        raise ValueError(_t("外周と除外領域の交差・重複を確認してください。"))
+        raise ValueError(
+            _t("外周と除外領域の交差・重複を確認してください。")
+        )
     return rings
 
 
@@ -469,13 +530,19 @@ def input_layer(root, m):
     map_layer = QgsVectorLayer(
         str(gp),
         m["info"]["date"]
-        + (" " + method_name(m) + _t(" 生測深点") if raw else _t(" 水位観測"))
+        + (
+            " " + method_name(m) + _t(" 生測深点")
+            if raw
+            else _t(" 水位観測")
+        )
         + " "
         + m["run_id"][:5],
         "ogr",
     )
     if not map_layer.isValid():
-        raise ValueError(_t("GISレイヤを読み込めません。保存先 ") + str(root))
+        raise ValueError(
+            _t("GISレイヤを読み込めません。保存先 ") + str(root)
+        )
     if raw and m.get("site_subset"):
         from .i18n import bi
 

@@ -187,6 +187,8 @@ class Profile:
     )
     metadata: dict = field(default_factory=dict)
 
+    left_offset_m: np.ndarray = field(default_factory=lambda: np.array([]))
+
     def evaluate(self, x):
         x = np.asarray(x, dtype=float)
         out = np.full(x.shape, np.nan)
@@ -221,7 +223,7 @@ class Profile:
 def sha_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as src:
-        for chunk in iter(lambda: src.read(1024*1024), b""):
+        for chunk in iter(lambda: src.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
 
@@ -247,12 +249,18 @@ def load_survey(path, mode="line", name=None, tz=JST):
         txt = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         txt = raw.decode("cp932")
-    lines = [
+    from itertools import chain
+
+    digest = hashlib.sha256(raw).hexdigest()
+    del raw
+    lines = (
         (i + 1, r)
         for i, r in enumerate(csv.reader(txt.splitlines()))
         if r and any(v.strip() for v in r)
-    ]
-    if not lines:
+    )
+    del txt
+    first = next(lines, None)
+    if first is None:
         raise ValueError(_t("CSVが空です。"))
     aliases = {
         "lat": ["latitude", "lat", "緯度"],
@@ -282,7 +290,7 @@ def load_survey(path, mode="line", name=None, tz=JST):
             "河床標高(m)",
         ],
     }
-    header = [v.strip().lower() for v in lines[0][1]]
+    header = [v.strip().lower() for v in first[1]]
     has_header = any(v in aliases["lat"] for v in header)
     if (
         has_header
@@ -331,15 +339,19 @@ def load_survey(path, mode="line", name=None, tz=JST):
                     "列名の例は説明書を参照してください。"
                 )
             )
-        lines = lines[1:]
     else:
+        lines = chain([first], lines)
         from .observations import infer
+
         _, cols = infer(header)
         mapping = dict(
             zip(("lat", "lon", "depth", "temp", "time"), cols), bed=None
         )
-    if not lines:
-        raise ValueError(_t("CSVにデータ行がありません。"))
+    # First occurrence, including duplicate non-coordinate column names.
+    columns = {k: header.index(k) for k in set(header)} if corrected else {}
+    indices = tuple(mapping[k] for k in (
+        "lat", "lon", "depth", "temp", "time", "bed"
+    ))
     data = []
     source_rows = []
     bad = 0
@@ -348,28 +360,26 @@ def load_survey(path, mode="line", name=None, tz=JST):
     references = set()
     for line_no, r in lines:
         vals = []
-        for k in ("lat", "lon", "depth", "temp", "time", "bed"):
-            j = mapping[k]
+        for index, j in enumerate(indices):
             try:
                 v = (
-                    (parse_time(r[j], tz) if k == "time" else float(r[j]))
+                    (parse_time(r[j], tz) if index == 4 else float(r[j]))
                     if j is not None and r[j].strip()
                     else np.nan
                 )
             except (ValueError, IndexError, OverflowError):
                 v = np.nan
             vals.append(v)
-        if not np.isfinite(vals[:2]).all():
+        if not (math.isfinite(vals[0]) and math.isfinite(vals[1])):
             bad += 1
         if corrected:
             # Preserve original source row and reject excluded rows without
             # inventing values.
             def cell(key):
-                return (
-                    r[header.index(key)].strip()
-                    if key in header and header.index(key) < len(r)
-                    else ""
-                )
+                col = columns.get(key)
+                if col is not None and col < len(r):
+                    return r[col].strip()
+                return ""
 
             try:
                 measured = float(cell("depth_raw_m"))
@@ -404,7 +414,8 @@ def load_survey(path, mode="line", name=None, tz=JST):
                 )
                 or (
                     "review_depth_flag" in header
-                    and cell("review_depth_flag").lower() not in ("0", "false")
+                    and cell("review_depth_flag").lower()
+                    not in ("0", "false")
                 )
             ):
                 vals[2] = vals[5] = np.nan
@@ -426,7 +437,10 @@ def load_survey(path, mode="line", name=None, tz=JST):
                     raise ValueError(_t("source_row が不正です。"))
         data.append(vals)
         source_rows.append(line_no)
+    if not data:
+        raise ValueError(_t("CSVにデータ行がありません。"))
     a = np.asarray(data, float)
+    del data
     from .policy import zero
 
     coord = (
@@ -448,6 +462,8 @@ def load_survey(path, mode="line", name=None, tz=JST):
         else "unknown"
     )
     uq = np.unique(a[coord, :2], axis=0)
+    lat = np.unique(uq[:, 0])
+    lon = np.unique(uq[:, 1])
     quality = {
         "rows": len(a),
         "gps_rows": int(coord.sum()),
@@ -459,13 +475,13 @@ def load_survey(path, mode="line", name=None, tz=JST):
         "duplicate_times": len(t) - len(unique_t),
         "time_reversals": int(np.sum(np.diff(t) < 0)),
         "latitude_step_deg": (
-            float(np.min(np.diff(np.unique(uq[:, 0]))))
-            if len(np.unique(uq[:, 0])) > 1
+            float(np.min(np.diff(lat)))
+            if len(lat) > 1
             else None
         ),
         "longitude_step_deg": (
-            float(np.min(np.diff(np.unique(uq[:, 1]))))
-            if len(np.unique(uq[:, 1])) > 1
+            float(np.min(np.diff(lon)))
+            if len(lon) > 1
             else None
         ),
         "column_mapping": mapping,
@@ -504,7 +520,7 @@ def load_survey(path, mode="line", name=None, tz=JST):
         str(path.resolve()),
         name or path.stem,
         date,
-        hashlib.sha256(raw).hexdigest(),
+        digest,
         a,
         np.asarray(source_rows, int),
         quality,
@@ -536,10 +552,7 @@ def default_origin(survey):
 
 
 def to_xy(lat_lon, origin):
-    (
-        "WGS84 ECEF -> shared local east/north plane (height=0). Max "
-        "extent 10 km."
-    )
+    "WGS84 ECEF -> shared local east/north plane (height=0). Max extent 10 km."
     p = np.asarray(lat_lon, float)
     lat = np.radians(p[:, 0])
     lon = np.radians(p[:, 1])
@@ -553,15 +566,23 @@ def to_xy(lat_lon, origin):
         n * (1 - e2) * np.sin(lat),
     ]
     n0 = a / np.sqrt(1 - e2 * np.sin(la) ** 2)
-    o = np.array([
-        n0 * np.cos(la) * np.cos(lo),
-        n0 * np.cos(la) * np.sin(lo),
-        n0 * (1 - e2) * np.sin(la),
-    ])
-    R = np.array([
-        [-np.sin(lo), np.cos(lo), 0],
-        [-np.sin(la) * np.cos(lo), -np.sin(la) * np.sin(lo), np.cos(la)],
-    ])
+    o = np.array(
+        [
+            n0 * np.cos(la) * np.cos(lo),
+            n0 * np.cos(la) * np.sin(lo),
+            n0 * (1 - e2) * np.sin(la),
+        ]
+    )
+    R = np.array(
+        [
+            [-np.sin(lo), np.cos(lo), 0],
+            [
+                -np.sin(la) * np.cos(lo),
+                -np.sin(la) * np.sin(lo),
+                np.cos(la),
+            ],
+        ]
+    )
     xy = (ecef - o) @ R.T
     if np.any(np.linalg.norm(xy, axis=1) > 10000):
         raise ValueError(
@@ -649,7 +670,9 @@ def detect_sections(survey, origin, settings):
             spans.append(float(np.ptp((pts - center) @ direction)))
         unusually_long = (
             any(
-                span > 3 * max(
+                span
+                > 3
+                * max(
                     settings.min_span_m,
                     float(
                         np.median(
@@ -755,10 +778,12 @@ def detect_sections(survey, origin, settings):
             others = [s for j, s in enumerate(out) if i != j]
             suspect = False
             if len(others) >= 2:
-                theta = np.array([
-                    np.arctan2(s.direction[1], s.direction[0])
-                    for s in others
-                ])
+                theta = np.array(
+                    [
+                        np.arctan2(s.direction[1], s.direction[0])
+                        for s in others
+                    ]
+                )
                 axis = 0.5 * np.arctan2(
                     np.sin(2 * theta).mean(), np.cos(2 * theta).mean()
                 )
@@ -772,9 +797,8 @@ def detect_sections(survey, origin, settings):
                 )
                 suspect = (
                     consistency > 0.75
-                    and sec.length > 2.5 * np.median(
-                        [s.length for s in others]
-                    )
+                    and sec.length
+                    > 2.5 * np.median([s.length for s in others])
                     and alignment < 0.5
                 )
             if suspect:
@@ -1056,9 +1080,7 @@ def _boundary_cross(a, b, c, d):
         abs(cross2(u, c - a)), abs(cross2(u, d - a))
     ) > tol * math.hypot(*u) and min(
         abs(cross2(v, a - c)), abs(cross2(v, b - c))
-    ) > tol * math.hypot(
-        *v
-    )
+    ) > tol * math.hypot(*v)
 
 
 def triangle_in_region(tri, outer, holes):
@@ -1090,10 +1112,7 @@ def segment_in_region(a, b, outer, holes):
 
 
 def isolation_flags(xy, threshold):
-    (
-        "Distances between DISTINCT positions, not duplicate records. No "
-        "automatic deletion at 0."
-    )
+    "Distinct positions only. No automatic deletion at 0."
     pts, inv = np.unique(xy, axis=0, return_inverse=True)
     if len(pts) < 2:
         return np.full(len(xy), np.nan), np.zeros(len(xy), bool)
@@ -1102,10 +1121,7 @@ def isolation_flags(xy, threshold):
 
 
 def local_stats(xs, zs, xy, bin_m, representative="median"):
-    (
-        "Raw spread and spread of equally weighted coordinate medians; not "
-        "uncertainty intervals."
-    )
+    "Raw and coordinate-median spreads, without uncertainty intervals."
     bins = np.floor(np.maximum(xs, 0) / bin_m).astype(int)
     out = []
     for bi in np.unique(bins):
@@ -1120,10 +1136,12 @@ def local_stats(xs, zs, xy, bin_m, representative="median"):
         out.append(
             dict(
                 s_m=float(
-                    np.median([
-                        np.median(xs[pick][inv == j])
-                        for j in range(len(uni))
-                    ])
+                    np.median(
+                        [
+                            np.median(xs[pick][inv == j])
+                            for j in range(len(uni))
+                        ]
+                    )
                 ),
                 z_m=float(np.mean(zv) if representative == "mean" else q50),
                 n_rows=int(pick.sum()),
@@ -1141,6 +1159,15 @@ def local_stats(xs, zs, xy, bin_m, representative="median"):
             )
         )
     return out
+
+
+def direct_window(station, offset, length, half, gap):
+    """Keep observations bracketing the endpoints."""
+    return (
+        (np.abs(offset) <= half)
+        & (station >= -gap)
+        & (station <= length + gap)
+    )
 
 
 def make_profile(
@@ -1206,12 +1233,13 @@ def make_profile(
     if survey.mode == "line" and not spatial_idw:
         # Observations just outside the cut endpoints may bracket them; no
         # extrapolation.
-        use = (
-            (abs(off) <= settings.band_half_m)
-            & (ss >= -settings.max_gap_m)
-            & (ss <= section.length + settings.max_gap_m)
-            & inside_region(xy, outer, holes)
-        )
+        use = direct_window(
+            ss,
+            off,
+            section.length,
+            settings.band_half_m,
+            settings.max_gap_m,
+        ) & inside_region(xy, outer, holes)
         if track_context is not None:
             lookup = dict(
                 zip(track_context["rows"], track_context["pass_ids"])
@@ -1304,10 +1332,12 @@ def make_profile(
                     zv = zs[sel]
                     medians.append(
                         float(
-                            np.median([
-                                np.median(zv[inv == j])
-                                for j in range(len(pts))
-                            ])
+                            np.median(
+                                [
+                                    np.median(zv[inv == j])
+                                    for j in range(len(pts))
+                                ]
+                            )
                         )
                     )
                 if (
@@ -1397,6 +1427,18 @@ def make_profile(
                 )
         meta["bins"] = stats
         meta["used_rows"] = rows.tolist()
+        # Signed left of A -> B, using the same rows as cross-distance RMS.
+        # Avoid treating floating-point noise on the centreline as a side.
+        left = int(np.count_nonzero(off > 1e-6))
+        right = int(np.count_nonzero(off < -1e-6))
+        meta["offset_summary"] = dict(
+            left_count=left,
+            right_count=right,
+            on_axis_count=len(off) - left - right,
+            on_axis_tol_m=1e-6,
+            mean_left_m=float(np.mean(off)) if len(off) else None,
+            all_one_side=bool(len(off) and max(left, right) == len(off)),
+        )
         meta["cross_distance_rms_m"] = (
             float(np.sqrt(np.mean(off**2))) if len(off) else None
         )
@@ -1418,6 +1460,7 @@ def make_profile(
             zs,
             rows,
             meta,
+            left_offset_m=off,
         )
     if survey.mode != "area" and not spatial_idw:
         raise ValueError(_t("mode は line または area です。"))
@@ -1493,10 +1536,12 @@ def make_profile(
                     out[i] = vals[js[0]]
                     continue
                 if outer or holes:
-                    keep = np.array([
-                        segment_in_region(q[i], pts[j], outer, holes)
-                        for j in js
-                    ])
+                    keep = np.array(
+                        [
+                            segment_in_region(q[i], pts[j], outer, holes)
+                            for j in js
+                        ]
+                    )
                     ds = ds[keep]
                     js = js[keep]
                 if len(ds) < 3:
@@ -1704,13 +1749,15 @@ def sediment_change(old, new):
             "reason": (
                 _t("軌跡診断により比較を保留：")
                 + " / ".join(
-                    sorted({
-                        r
-                        for p in (old, new)
-                        for r in p.metadata.get("track", {}).get(
-                            "comparison_block_reasons", []
-                        )
-                    })
+                    sorted(
+                        {
+                            r
+                            for p in (old, new)
+                            for r in p.metadata.get("track", {}).get(
+                                "comparison_block_reasons", []
+                            )
+                        }
+                    )
                 )
             ),
         }
@@ -1797,31 +1844,37 @@ def volume_between_sections(changes, sections):
             length_m=b.river_station_m - a.river_station_m,
         )
         if base["length_m"] <= 0:
-            results.append({
-                **base,
-                "status": "blocked",
-                "reason": _t("河道沿い距離が重複しています。"),
-            })
+            results.append(
+                {
+                    **base,
+                    "status": "blocked",
+                    "reason": _t("河道沿い距離が重複しています。"),
+                }
+            )
             continue
         if any(
             c.get("status") != "computed"
             or c.get("coverage_fraction", 0) < 0.999999
             for c in (ca, cb)
         ):
-            results.append({
-                **base,
-                "status": "blocked",
-                "reason": _t(
-                    "両端断面の指定全区間に共通データが必要です。欠測部分は外挿しません。"
-                ),
-            })
+            results.append(
+                {
+                    **base,
+                    "status": "blocked",
+                    "reason": _t(
+                        "両端断面の指定全区間に共通データが必要です。欠測部分は外挿しません。"
+                    ),
+                }
+            )
             continue
         if ca["datum"] != cb["datum"]:
-            results.append({
-                **base,
-                "status": "blocked",
-                "reason": _t("断面間で高さ基準が異なります。"),
-            })
+            results.append(
+                {
+                    **base,
+                    "status": "blocked",
+                    "reason": _t("断面間で高さ基準が異なります。"),
+                }
+            )
             continue
         result = {
             **base,

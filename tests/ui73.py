@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import json
-import tempfile
 from pathlib import Path
 from qgis.core import QgsFeature, QgsGeometry, QgsPointXY
 from testflow import layer_tools, opts, paths, w
@@ -18,11 +18,13 @@ assert [
     layer_tools.datum_status(m)
     for m in ({}, {"datum": "TEST"}, {"datum": "TEST", "evidence": "x"})
 ] == ["基準名未登録", "基準名登録済・根拠未確認", "基準確認済"]
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     root = Path(tmp)
     r, m = w.run(root, "demo", paths, **opts)
     pts = [
-        v for v in layer_tools.attach(r, m) if layer_tools.role(v) == "point"
+        v
+        for v in layer_tools.attach(r, m)
+        if layer_tools.role(v) == "point"
     ]
     assert any(
         "根拠" in e
@@ -95,7 +97,9 @@ with tempfile.TemporaryDirectory() as tmp:
     old = records(saved)
     copy = lines.rename_copy(saved)
     other = lines.freeze(
-        copy, root, {f.id(): "新" + f["uid"] for f in copy.selectedFeatures()}
+        copy,
+        root,
+        {f.id(): "新" + f["uid"] for f in copy.selectedFeatures()},
     )
     assert {r["section_uuid"] for r in records(other)} == {
         r["section_uuid"] for r in old

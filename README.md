@@ -1,14 +1,92 @@
 # BathyAssist for QGIS
 
+「BathyAssist について」から「使い方」と「不具合報告・改善要望」を開けます。「環境情報をコピー」はOS名とソフトの版だけをコピーします。投稿は自動で行いません。公開されるGitHub Issuesには実測データ、位置、個人情報を載せないでください。
+
+Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
+
+**0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) ·　[日本語の操作ガイド](bathyassist_qgis/README_JA.md) · [English user guide](bathyassist_qgis/README_EN.md) · [Changelog](CHANGELOG.md) · [Release checks / 更新と検証](RELEASE.md)
+
+横断面の集計版ZIPは、位置・日時・測線名を除いた比較表と条件を作ります。通常保存を維持し、ZIP作成は初期状態でオフです。反復比較では片方のコロンだけを入力しても時刻を認識します。
+
+Export full section reports or a reduced comparison summary, with an optional bilingual guide. Existing folders remain available. Use a separate project and retain original observations during upgrades. ZIP generation is opt-in. No report is uploaded automatically.
+
+### 検出限界
+
+「05」で確定比較か反復比較を計算し、右端の「検出限界」タブを開きます。「04」の河床面は積算閾値を使います。初期設定はオフです。手動または標準不確かさから計算した閾値を使い、適用前後の堆積と侵食を5段階で確認できます。[計算・出力・人工例](bathyassist_qgis/MINLOD.md)を参照してください。
+
+反復は「開始」「終了」に 090113 または 09:01:13 と入力できます。開始と終了の両方を含みます。A の終了より後に B を開始してください。
+
+### Minimum level of detection
+
+Open minLoD after a confirmed comparison or a repeat in 05. For bed surfaces use the integration threshold in 04. Choose a manual limit in metres or propagate standard uncertainties. Compare five thresholds on fixed support. See [method and exports](bathyassist_qgis/MINLOD.md). Repeat windows accept 090113 or 09:01:13 and include both ends.
+
+### 再現性・差分
+
+確定比較の計算後に「再現性・差分」を開きます。同日1レイヤからの往復は「反復比較（1レイヤ・2時間帯）」を使います。r と R²、標高差、横離隔、出力ファイルの読み方は[操作例・計算式](bathyassist_qgis/COMPARISON.md)をご覧ください。
+
+計画画面の灰は検出測線、橙破線は統合測線（調整前）、青緑は計画測線（調整後）です。断面の計算ボタンは入力欄のスクロール領域の下に固定しました。
+
+### Repeat / differences
+
+Calculate a confirmed comparison or choose two non-overlapping time windows on one corrected day. Open Repeat / differences for length-weighted elevation statistics and direct sounding offsets. See the [comparison guide](bathyassist_qgis/COMPARISON.md) for definitions, output units and limitations.
+
+### 確定保存と日別の確認
+
+1. 「05 → 計画測線の人工デモ」を開き、計画条件を選んで「比較を更新」。長さの「自動・共通範囲」は調査ごとの候補を各測線の軸に投影し、その重なりの両端を使います。「自動・最短共通長」は最短の重なりにそろえて各範囲の中央に配置します。両方とも調整率は100%固定です。調整しない・指定・自動の中央値方式も選べます。赤破線は共通範囲外です。実際の支持範囲は計算後に判定します。
+2. 抽出半幅を自動にしたら「全測線共通」か「測線別」を選び、上下限（初期値0.1〜5 m）を確認します。混合後も上下限を適用します。測線別は対象の組内で最大値を採ります。
+3. 「背景・測点・寸法」で測点と調査日を選択。「日別の採用見込み」の行を選ぶと対象線が強調されます。色分けは選択線が対象で、未選択なら全線の和集合です。青は帯内、橙は端外候補、灰は帯外。端外余裕は解析の最大欠測幅と合わせてください。偏在率は左右数の差の絶対値を軸上も含む見込み数で割ります。片側のみ・候補なし・端外余裕を含む帯の重なりを確認します。
+4. 見込みは測点レイヤ別の位置集計で、拡大しても同じです。日付不明はレイヤ名を確認。同日複数レイヤの重複、欠測標高・外周・軌跡・孤立点などは調整しません。範囲内が1レイヤ20万点または点数×測線数が1200万を超えた場合、集計を保留します。実際の採否は計算結果と採否CSVで確認してください。
+5. 「PNG保存」で現在の範囲を画像化できます。表示する背景の利用条件と出典を確認し「PNG 背景出典」に記入してください。地図の再配布や調査位置の公開には注意してください。
+6. 「地図で確認へ」→候補を採用→「選択線を確認し別名確定保存」。保存中は再実行を止めます。現在のプロジェクトに同じ名称・向き付き端点・計画半幅の確定測線一式があれば再保存前に確認します。非表示も対象です。外したレイヤやディスク全体は検索しません。完了画面で本数・名前・長さ・半幅・保存先を確認し「横断面解析へ」。測線直接で計画半幅を確認します。手動値はチェックを外すと復元されます。個別幅は analysis.json の context.band_half_by_id と各断面の profiles[].metadata.settings.band_half_m を参照し、値が混在する場合の全体設定は null です。
+
+### Saving sections and checking sampling
+
+Select Common span to intersect the source projections on each final axis, or Shortest common to centre the shortest such length within each span. Both operate at 100%. Red dashes mark extensions beyond the intersection. Check observed support after calculation. Automatic width can use a separate maximum per group. Lower and upper limits (0.1 to 5 m by default) also apply after blending.
+
+Choose sounding layers and a survey date. Daily estimates use positions per layer, even outside the view. Set the margin to the analysis max gap. Blue points are inside, orange points are beyond the ends and grey points are outside. The selected row limits colouring to one line. With no selection the union is shown. Imbalance is the absolute difference in side counts divided by all candidates including on-axis points. Review one-sided samples, empty bands and overlap including margins. Elevation, boundary, isolation and track filters can change actual membership. Layers are counted separately. Above 200,000 points or 12 million point-line pairs per layer in the query, estimates are withheld. Verify actual sampling CSVs.
+
+Check usage rights and enter the background credit before PNG export. The save dialog identifies matching confirmed layers in the current project by names, oriented endpoints and widths, including hidden layers. It does not search disk. Check the receipt and open the folder or Profiles. Direct mode shows the saved widths. Turn off planned widths to restore manual input. For mixed widths read context.band_half_by_id or profiles[].metadata.settings.band_half_m in analysis.json. The global band_half_m is null.
+
+### 地図を見ながら計画条件を比較
+
+「05 横断面解析 → 計画測線の人工デモ」または元候補から「計画条件で比較」を開きます。左の「背景・測点・寸法」で背景地図をオンにし、プロジェクトに登録したレイヤを1つ選びます。背景は最初はオフです。透明度0%は元の濃さ、100%は非表示です。オンライン地図では配信元に表示範囲が伝わります。提供元の利用条件・出典表示を確認してください。デモ座標は架空で、実際の川とは対応しません。
+
+測点レイヤは複数選べます。今版で検出した候補と同じ原本の測点レイヤがあれば自動選択します。旧版・再読込時は空の一時レイヤを避け、測点レイヤを選び直してください。表示中の点は採否判定前で、計算対象を指定する機能ではありません。測線間隔は平行な計画測線の軸の垂直距離、測線長は計画測線の端点間距離です。値の単位は m。計画測線（調整後）をオフにすると寸法と抽出帯も消えます。混雑時は下表で数値を確認します。表の行を選ぶと対応する測線が赤紫になります。地図上でホイール拡大縮小、左ドラッグ移動、全体表示が使えます。
+
+表示の変更は出力・元レイヤを変更しません。計画条件を変更したら「比較を更新」してください。PNGの保存は任意です。地図の選択は次回には引き継ぎません。
+
+### Interactive plan preview
+
+Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab choose a project background (off by default), transparency (0% original, 100% hidden) and sounding layers. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
+
+New detections can select matching candidate points by survey hash. Recheck point layers after reopening or upgrading. Overlay points are unfiltered, not the profile sample. Dimensions in metres show perpendicular spacing between parallel proposals and endpoint length. Turning off Plan hides dimensions and bands. Use the table when labels cannot fit. Select a row to highlight the corresponding line in magenta. Scroll to zoom, drag to pan and use Fit all to reset. Display controls affect the preview only and reset on reopening. Recalculate after editing planning constraints.
+
+### 計画測線の人工デモで2日間を比較する
+
+05で測線を確定し、元の人工デモの生測深点を両日ともプロジェクトに残します。「研究断面・単日と比較」で「確定比較」を選び、「計画デモの補正済み測点を追加（2日分）」を押します。作業フォルダを選ぶと新しい plan_pair_… フォルダができます。既に2日分を登録しているときは SYNTH-100 の1月1日、1月2日を日付順に指定します。方式は「測線直接」。確定測線を指定し、計算して全測線を保存します。生測深点は単日の測線直接に使えます。
+
+元デモと同じ仮想地形に水面100 mを設定しています。この仮定は同梱の人工デモ専用です。実測では水位と鉛直基準を資料で確認し、02で補正してください。両日で異なる測深位置や集約の影響で差が生じるため、支持率100%でも地形変化とは断定できません。
+
+### Compare both synthetic transect surveys
+
+Keep the two original plan demo raw layers and the confirmed lines. In 05 open the profile dialog, choose confirmed comparison and click **Add corrected points for both demo days**. Choose a working folder. A new plan_pair_… folder holds the synthetic workbook and results. If already registered, select SYNTH-100 on January 1 and 2 in that order. Select direct line mode and the saved lines, calculate and save all. Raw soundings remain available for single-day direct profiles.
+
+Both demo days sample the same bed with an assumed water elevation of 100 m. This reference applies only to these fixtures. Sampling positions and aggregation can produce apparent changes even with full support. Use verified water observations and a common vertical datum for field surveys.
+
+
+**05 横断面解析 → 計画測線の人工デモ** で、間隔・測線長・抽出半幅の変更を統合測線（調整前）と比較できます。[計算条件と出力 / Methods and outputs](bathyassist_qgis/PLAN.md)
+
+Choose **05 → Survey plan demo** to compare spacing, length and sampling half-width against the existing transect workflow.
+
 [![DOI for all versions · 10.5281/zenodo.25487360](https://zenodo.org/badge/DOI/10.5281/zenodo.25487360.svg)](https://doi.org/10.5281/zenodo.25487360)
 
-**0.15.3**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
+**0.21.0**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.15.3 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) · — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
-> **0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
+> **0.15.3、0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
 ## 03でどちらを選ぶか
 
@@ -55,7 +133,7 @@ Add a georeferenced raster to QGIS. Select “Also save with basemap” on the f
 Standard files are saved first. Additional PNG and PDF copies ending in _basemap use the same centre across all four panels, with the width and height of the view enlarged by 20% for context. Results and analysis extent stay unchanged. Choose a version from the notification. Check the credit and coverage in the exported files.
 
 
-**0.15.3 · Experimental**
+**0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) ·
 
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
@@ -64,11 +142,11 @@ Development assistance: ChatGPT (OpenAI)
 
 ### Citation / 引用
 
-Ryuna Abe ([ORCID](https://orcid.org/0009-0009-9637-5096)). *BathyAssist for QGIS*, version 0.15.3 [software]. Zenodo. [10.5281/zenodo.25563373](https://doi.org/10.5281/zenodo.25563373) · [Citation metadata](CITATION.cff).
+Ryuna Abe ([ORCID](https://orcid.org/0009-0009-9637-5096)). *BathyAssist for QGIS*, version 0.21.0 [software]. Experimental. [https://doi.org/10.5281/zenodo.25707278](https://doi.org/10.5281/zenodo.25707278) · [Citation metadata](CITATION.cff).
 
 The badge links to [all versions](https://doi.org/10.5281/zenodo.25487360). Please cite the version used in your analysis. Record the input data, vertical datum, interpolation settings and analysis domain separately.
 
-冒頭のバッジは全版共通のDOIです。論文には解析で使用した版のDOIを記載してください。使用データ、標高の基準、補間条件、集計範囲も別途記録してください。
+バッジは全版共通のDOIです。論文には解析で使用した版のDOIを記載してください。使用データ、標高の基準、補間条件、集計範囲も別途記録してください。
 
 BathyAssist compares repeated sonar surveys in QGIS. Import soundings, match water-level observations, inspect supported bed surfaces, estimate deposition and erosion and export repeatable cross-sections. The four-panel map shows both dates, their difference and interpolation support.
 
@@ -86,7 +164,7 @@ In 05, corrected profile heights marked for review or lacking quality clearance 
 
 ## Try the example / 人工デモ
 
-1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.15.3.zip**. Keep earlier projects and run folders intact. Restart QGIS.
+1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.21.0.zip**. Keep earlier projects and run folders intact. Restart QGIS.
 2. Choose **BathyAssist → Synthetic demo** and a writable folder. Inspect the raster and the shared area. The bundled example contains simulated observations.
 3. Choose **06 Create outputs → Four-panel map, PNG and PDF**. Select the change layer. Check the legend and both saved figures.
 
@@ -96,9 +174,9 @@ The QGIS application language selects the interface and new figures. BathyAssist
 
 ## XLSX safety / 水位表の読み込み
 
-Use the 0.15.3 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
+Use the 0.21.0 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
 
-水位表の読み込みには0.15.3を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
+水位表の読み込みには0.21.0を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
 
 ## Interpretation / 読み方
 
@@ -135,7 +213,7 @@ Use only synthetic data in issue reports. Include the version, reproducible step
 
 不具合報告は人工データの再現手順と環境情報を中心にしてください。実測データ・位置・画面写真・パス・詳細ログ・確認者情報は公開しないでください。個別対応や保守期間の保証はありません。
 
-### Survey times in 0.15.3
+### Survey times in 0.21.0
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### 地点ごとに作図する
@@ -148,7 +226,7 @@ Same-day surveys automatically show local time ranges in layer names and figures
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### 0.15.3 の操作
+### 0.21.0 の操作
 
 - 01「列を選んで取り込む」で、Excelの日付と時刻が同じ列にある場合は「日付列」を空欄にし「時刻または日時」にその列を指定します。日付列と同じ列を指定しても構いません。シート、開始・終了行、先頭と末尾の日時、単位を確認してください。時刻だけの場合は開始日が必要です。1904日付システムは対象外です。
 - 列見出しに EL.m や水面標高がある場合、ELとして使う設定を提案します。実際の水面標高ならチェックし、水面標高の別列は「—」にします。ELはミリ秒単位、相対水位は秒単位です。日時一体型の相対水位では秒境界から1ミリ秒以内のずれを丸め、より大きい端数は停止します。高さ基準の根拠は別途確認します。
@@ -156,7 +234,7 @@ Column hints show common integer parts from up to 4096 rows, skipping zero, miss
 - 面比較ではメッセージバーに工程、進捗、経過時間を表示します。割合は工程ごとの目安で、残り時間の予測ではありません。格子保存後の索引作成中は中断の反映が遅れる場合があります。
 - 05の暫定比較では両日を表示して「堆積・侵食（参考表示）」を選択できます。色面は共通の連続支持区間の高低差です。高さ基準の差も色に反映されるため、堆積・侵食の確定や断面積算定には使えません。
 
-### Working with 0.15.3
+### Working with 0.21.0
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
 - In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
@@ -174,3 +252,7 @@ Column hints show common integer parts from up to 4096 rows, skipping zero, miss
 - For A4 exports in 03, use **Open PDF**, **Open image (PNG)** or **Open output folder**. Select the standard or basemap copy when both are available. If only the basemap export fails, the standard copy remains available with a warning.
 - In 05 choose a saved section. Preview figures retain their datum warning and cannot be used for formal quantities. In 06 the section images are PNG only. Use the existing notification at the top of the layout to open a four-panel export.
 - A button opens one file in its default application. Close or press Esc to continue without opening anything. The layout notification also disappears on its own. If opening fails, check the displayed folder, file and default application.
+
+### 0.17.0 人工地形での比較試験 / Paired synthetic benchmark
+
+From the source root with QGIS Python, run `python tests/benchmark17.py new_results --reps 30 --workers 3`. Use a new directory. The experiment includes failed attempts and a complete-case comparison. Do not use synthetic error magnitudes as field accuracy or select a default threshold from this experiment.

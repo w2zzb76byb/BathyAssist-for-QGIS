@@ -1,4 +1,4 @@
-from ..i18n import tr as _t, LANGUAGE
+from ..i18n import tr as _t, LANGUAGE, bi
 from .display import calibrate, HEIGHT_MODES
 import numpy as np
 from matplotlib.figure import Figure
@@ -28,6 +28,7 @@ def configure_fonts():
         "Hiragino Sans",
         "Hiragino Kaku Gothic ProN",
         "Osaka",
+        "DejaVu Sans",
     ]:
         if family in available:
             rcParams["font.family"] = family
@@ -49,6 +50,7 @@ def local_style(fn):
         with _plot_lock, rc_context():
             configure_fonts()
             return fn(*args, **kwargs)
+
     return draw
 
 
@@ -57,7 +59,7 @@ def section_figure(project, p, other=None):
     cfg = project.display
     fig = Figure(figsize=(cfg.width_in, cfg.height_in))
     ax = fig.add_subplot()
-    fig.subplots_adjust(left=0.10, right=0.97, top=0.632, bottom=0.41)
+    fig.subplots_adjust(left=0.098, right=0.966, top=0.66, bottom=0.336)
     if not cfg.show_comparison:
         other = None
     mismatch = (
@@ -71,10 +73,14 @@ def section_figure(project, p, other=None):
     )
     if mismatch:
         other = None
-        fig.text(0.1, 0.02, _t("比較保留：共通の参照水面を確認できません。"))
+        fig.text(
+            0.1, 0.02, _t("比較保留：共通の参照水面を確認できません。")
+        )
     fig.comparison_date = other.date if other else None
     current_text = getattr(p, "time_caption", p.date)
-    before_text = getattr(other, "time_caption", other.date) if other else ""
+    before_text = (
+        getattr(other, "time_caption", other.date) if other else ""
+    )
     detailed = len(current_text) > 10 or len(before_text) > 10
     if cfg.show_points and np.isfinite(p.raw_z).any():
         ax.scatter(
@@ -261,7 +267,7 @@ def section_figure(project, p, other=None):
     )
     title = (
         _t("{0}\u3000{1} → {2}\u3000比較断面").format(
-            short, before_text, current_text
+            short, "A  " + before_text, "B  " + current_text
         )
         if other
         else _t("{0}\u3000{1}\u3000単日断面").format(short, current_text)
@@ -319,13 +325,27 @@ def section_figure(project, p, other=None):
     clip = clipping_note(ax, xl, yl)
     if ax.get_legend_handles_labels()[0]:
         handles, labels = ax.get_legend_handles_labels()
-        entries = dict(zip(labels, handles))
+
+        def compact(txt):
+            if other and before_text != current_text:
+                # Keep dates in the title, shorten timestamps in the legend.
+                return txt.replace(before_text, "A").replace(
+                    current_text, "B"
+                )
+            return (
+                txt.replace(current_text, "").strip() if not other else txt
+            )
+
+        entries = dict(zip((compact(x) for x in labels), handles))
         fig.legend(
             entries.values(),
             entries.keys(),
             loc="upper left",
             bbox_to_anchor=(0.09, 0.816),
-            fontsize=6.4 if detailed else 7.6,
+            fontsize=8.65 if cfg.width_in >= 10 else 7.4,
+            columnspacing=1.4,
+            labelspacing=0.32,
+            handlelength=2.1,
             ncol=3,
             frameon=False,
         )
@@ -366,7 +386,10 @@ def section_figure(project, p, other=None):
     angle_label = (
         _t("下流を見て左岸 → 右岸")
         if project.downstream
-        else _t("A端 → B端（流下方向は未指定）")
+        else bi(
+            "始点 → 終点（流下方向は未指定）",
+            "Start to end (downstream direction unspecified)",
+        )
     )
     lines = [
         _t("{0} ／ 端点は指定区間の端。河岸とは限りません。").format(
@@ -404,13 +427,20 @@ def section_figure(project, p, other=None):
                 "四分位区間：測線の片側幅 {0} m・区間 {1} m。"
                 "座標別中央値2地点以上の分布（測量精度・信頼区間を表さない）。"
             ).format(
-                format(project.settings.band_half_m, "g"),
+                format(
+                    p.metadata.get("settings", {}).get(
+                        "band_half_m", project.settings.band_half_m
+                    ),
+                    "g",
+                ),
                 format(project.settings.bin_m, "g"),
             )
         )
     if other and cfg.show_change_fill:
         lines.append(
-            _t("色面は両日共通の連続支持区間での全節点の高低差（閾値なし）。")
+            _t(
+                "色面は両日共通の連続支持区間での全節点の高低差（閾値なし）。"
+            )
         )
     if not cfg.show_calc and not cfg.show_simple:
         lines.append(_t("選択日の河床線は非表示。"))
@@ -461,7 +491,14 @@ def section_figure(project, p, other=None):
             )
         )
     for i, line in enumerate(lines):
-        fig.text(0.10, 0.256 - i * 0.022, line, fontsize=7.6, color="#52616c")
+        step = min(0.0265, 0.169 / max(1, len(lines) - 1))
+        fig.text(
+            0.10,
+            0.211 - i * step,
+            line,
+            fontsize=min(9.15, step * cfg.height_in * 56),
+            color="#374f62",
+        )
     calibrate(ax, p.kind, p.metadata.get("reference_m"), cfg)
     if p.metadata.get("reference_m") is not None:
         fig.text(
@@ -479,21 +516,33 @@ def section_figure(project, p, other=None):
 def track_figure(project, index, section, analysis, sensitivity):
     """Accepted vs rejected samples in projected station/offset space."""
     from ..i18n import bi
+
     fig = Figure(figsize=(9, 5), constrained_layout=True)
     upper, lower = fig.subplots(2, 1)
     k = analysis["section_ids"].index(section.id)
     selected = analysis["assignment"] == k
-    for ok, color, label in [(False, "#b76244", bi("除外", "Rejected")),
-                             (True, "#146783", bi("採用", "Accepted"))]:
+    for ok, color, label in [
+        (False, "#b76244", bi("除外", "Rejected")),
+        (True, "#146783", bi("採用", "Accepted")),
+    ]:
         pick = selected & (analysis["accepted"] == ok)
-        upper.scatter(analysis["s"][pick, k], analysis["off"][pick, k],
-                      color=color, label=label, s=6)
+        upper.scatter(
+            analysis["s"][pick, k],
+            analysis["off"][pick, k],
+            color=color,
+            label=label,
+            s=6,
+        )
     upper.set_title(str(section.id), parse_math=False)
     upper.legend()
     upper.set_xlabel(bi("測線距離 (m)", "Station (m)"))
     upper.set_ylabel(bi("横ずれ (m)", "Offset (m)"))
-    lower.plot([r["band_half_m"] for r in sensitivity],
-               [r["coverage_m"] for r in sensitivity], "o-", color="#146783")
+    lower.plot(
+        [r["band_half_m"] for r in sensitivity],
+        [r["coverage_m"] for r in sensitivity],
+        "o-",
+        color="#146783",
+    )
     lower.set_xlabel(bi("抽出半幅 (m)", "Band half width (m)"))
     lower.set_ylabel(bi("被覆長 (m)", "Coverage (m)"))
     return fig

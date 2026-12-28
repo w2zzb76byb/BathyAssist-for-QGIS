@@ -1,12 +1,57 @@
-# BathyAssist for QGIS 0.15.3
+# BathyAssist for QGIS 0.21.0
 
-**0.15.3**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
+Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
+
+## 0.21.0　Sharing section comparisons
+
+In 05, calculate a confirmed or repeat comparison. Choose **Report ZIP** on the display and export tab. The default is **Off**. Save one, selected or all sections. Standard reports are saved first. Review the ZIP path and expand the file list before confirming. Declining or cancelling keeps the reports. No automatic upload takes place.
+
+|Option|Contents and limits|
+|---|---|
+|Summary without locations or dates|Only summary.csv and settings.json. Section numbers start at 1 for this export. No names, positions, dates, free text, figures or source IDs. Values can still identify a survey. Share only the summary ZIP.|
+|Full reports|Only this run's plots, tables, analysis.json and applicable comparison and minLoD files. These may contain dates, positions, paths and notes.|
+
+**Include AI analysis guide** adds a bilingual README.txt to either ZIP by default. With minLoD, use factor 1 for the chosen limit and 0 for the baseline. The five rows per section are sensitivity scenarios. Never add them together. With minLoD off, a single row reports unfiltered length and areas with blank threshold fields. Select only sections with shared support for summary export. Single surveys allow full reports only. Previews retain their reference plots. Area results in 04 keep the standard folder output.
+
+Use 090113, 09:0113, 0901:13 or 09:01:13 for the same time. Full-width forms and up to three fractional digits are accepted. End A before starting B. Check the chosen section, windows, exclusions and half-width when a count is zero. Check gaps and station ranges if both counts are positive without shared support. Differences use B − A. Use CSV precision for calculations.
+
+### Minimum level of detection
+
+Open minLoD after a confirmed comparison or a repeat in 05. For bed surfaces use the integration threshold in 04. Choose a manual limit in metres or propagate standard uncertainties. Compare five thresholds on fixed support. See [method and exports](MINLOD.md). Repeat windows accept 090113 or 09:01:13 and include both ends.
+
+### Repeat / differences
+
+Calculate a confirmed comparison or choose two non-overlapping time windows on one corrected day. Open Repeat / differences for length-weighted elevation statistics and direct sounding offsets. See the [comparison guide](COMPARISON.md) for definitions, output units and limitations.
+
+### Saving sections and checking sampling
+
+Select Common span to intersect the source projections on each final axis, or Shortest common to centre the shortest such length within each span. Both operate at 100%. Red dashes mark extensions beyond the intersection. Check observed support after calculation. Automatic width can use a separate maximum per group. Lower and upper limits (0.1 to 5 m by default) also apply after blending.
+
+Choose sounding layers and a survey date. Daily estimates use positions per layer, even outside the view. Set the margin to the analysis max gap. Blue points are inside, orange points are beyond the ends and grey points are outside. The selected row limits colouring to one line. With no selection the union is shown. Imbalance is the absolute difference in side counts divided by all candidates including on-axis points. Review one-sided samples, empty bands and overlap including margins. Elevation, boundary, isolation and track filters can change actual membership. Layers are counted separately. Above 200,000 points or 12 million point-line pairs per layer in the query, estimates are withheld. Verify actual sampling CSVs.
+
+Check usage rights and enter the background credit before PNG export. The save dialog identifies matching confirmed layers in the current project by names, oriented endpoints and widths, including hidden layers. It does not search disk. Check the receipt and open the folder or Profiles. Direct mode shows the saved widths. Turn off planned widths to restore manual input. For mixed widths read context.band_half_by_id or profiles[].metadata.settings.band_half_m in analysis.json. The global band_half_m is null.
+
+### Interactive plan preview
+
+Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab choose a project background (off by default), transparency (0% original, 100% hidden) and sounding layers. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
+
+New detections can select matching candidate points by survey hash. Recheck point layers after reopening or upgrading. Overlay points are unfiltered, not the profile sample. Dimensions in metres show perpendicular spacing between parallel proposals and endpoint length. Turning off Plan hides dimensions and bands. Use the table when labels cannot fit. Select a row to highlight the corresponding line in magenta. Scroll to zoom, drag to pan and use Fit all to reset. Display controls affect the preview only and reset on reopening. Recalculate after editing planning constraints.
+
+### Compare both synthetic transect surveys
+
+Keep the two original plan demo raw layers and the confirmed lines. In 05 open the profile dialog, choose confirmed comparison and click **Add corrected points for both demo days**. Choose a working folder. A new plan_pair_… folder holds the synthetic workbook and results. If already registered, select SYNTH-100 on January 1 and 2 in that order. Select direct line mode and the saved lines, calculate and save all. Raw soundings remain available for single-day direct profiles.
+
+Both demo days sample the same bed with an assumed water elevation of 100 m. This reference applies only to these fixtures. Sampling positions and aggregation can produce apparent changes even with full support. Use verified water observations and a common vertical datum for field surveys.
+
+
+
+Choose **05 → Survey plan demo** to compare spacing, length and sampling half-width against the existing transect workflow. See [methods and outputs](PLAN.md).
+
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.15.3 · Experimental** — Same plugin ID as BathyAssist 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.21.0 · Experimental** — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
-> **0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
 ## Which map in 03?
 
@@ -53,7 +98,7 @@ BathyAssist compares repeated sonar surveys. It corrects depths using recorded w
 
 Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. BathyAssist does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.15.3.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.21.0.zip** without unpacking it. A separate QGIS profile can keep an older version available.
 2. Restart QGIS. Open **BathyAssist → About BathyAssist**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
@@ -117,14 +162,14 @@ The machine-readable folders, schema keys, support codes and identifiers stay st
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
 
-### Survey times in 0.15.3
+### Survey times in 0.21.0
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### Working with sites
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### Working with 0.15.3
+### Working with 0.21.0
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
 - In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.

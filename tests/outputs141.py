@@ -1,24 +1,34 @@
 """Exercise saved-figure actions with a stub for the desktop application."""
 
+from test_dirs import test_dir
+
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from testflow import app, layer_tools, opts, paths, pr, w
 from bathyassist_qgis import (
-    depth_map, depth_print, depth_ui, forms, i18n, lines, outputs,
+    depth_map,
+    depth_print,
+    depth_ui,
+    forms,
+    i18n,
+    lines,
+    outputs,
 )
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import (
-    QComboBox, QDialog, QLabel, QMainWindow, QMessageBox, QPushButton,
+    QComboBox,
+    QDialog,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
 )
 
 
 def click(d, key):
-    next(
-        b for b in d.findChildren(QPushButton) if key in b.text()
-    ).click()
+    next(b for b in d.findChildren(QPushButton) if key in b.text()).click()
 
 
 def targets(launch):
@@ -30,8 +40,15 @@ def targets(launch):
 def test_local(win, root, launch):
     (root / "a.pdf").write_bytes(b"%PDF-1.4\n")
     (root / "bad.png").write_bytes(b"invalid")
-    for name in ("bad.png", "none.png", "../a.pdf", "a.exe",
-                 "https://example.invalid", "x:a.pdf", "a.pdf/../a.pdf"):
+    for name in (
+        "bad.png",
+        "none.png",
+        "../a.pdf",
+        "a.exe",
+        "https://example.invalid",
+        "x:a.pdf",
+        "a.pdf/../a.pdf",
+    ):
         assert not outputs._open(root, name)
     link = root / "linked.pdf"
     try:
@@ -55,6 +72,18 @@ def test_local(win, root, launch):
         with patch.object(QDialog, "exec", test_keys):
             outputs.saved(win, "Test", root, [("One", "a")])
         launch.assert_not_called()
+
+    (root / "comparison").mkdir()
+
+    def stats(d):
+        d.findChild(QPushButton, "openComparison").click()
+        d.accept()
+        return d.result()
+
+    with patch.object(QDialog, "exec", stats):
+        outputs.saved(win, "Test", root, [("One", "a")], comparison=True)
+        assert targets(launch) == [root / "comparison"]
+    launch.reset_mock()
 
     def fail(d):
         d.show()
@@ -91,12 +120,17 @@ def test_prints(win, root, launch):
         launch.assert_not_called()
         assert not d.findChild(QComboBox)
         text = " ".join(w.text() for w in d.findChildren(QLabel))
-        assert "通常版" in text and "背景版" in text and "secret" not in text
+        assert (
+            "通常版" in text and "背景版" in text and "secret" not in text
+        )
         click(d, "PDFを開く")
         click(d, "画像を開く")
         click(d, "保存先を開く")
-        assert targets(launch) == [base / "depth.pdf", base / "depth.png",
-                                   base]
+        assert targets(launch) == [
+            base / "depth.pdf",
+            base / "depth.png",
+            base,
+        ]
         return 1
 
     with patch.object(QDialog, "exec", inspect):
@@ -118,7 +152,9 @@ def test_prints(win, root, launch):
 
 
 def test_charts(win, root, launch):
-    layer = lines.display(lines.detect(Path("demo/line_survey_synthetic.csv")))
+    layer = lines.display(
+        lines.detect(Path("demo/line_survey_synthetic.csv"))
+    )
     layer.selectAll()
     selected = lines.confirmed(lines.freeze(layer, root))
     folder, data = w.run(root, "profile", paths, profiles=selected, **opts)
@@ -134,11 +170,13 @@ def test_charts(win, root, launch):
         launch.assert_not_called()
         combo = d.findChild(QComboBox)
         assert combo.count() == 3
-        assert not any("PDF" in b.text() for b in d.findChildren(QPushButton))
+        assert not any(
+            "PDF" in b.text() for b in d.findChildren(QPushButton)
+        )
         combo.setCurrentIndex(2)
         assert selected[2][0] in combo.currentText()
         click(d, "画像を開く")
-        png, = targets(launch)
+        (png,) = targets(launch)
         assert png.is_file() and png.name.endswith("_003.png")
         assert png.parent.parent == folder
         return 1
@@ -151,8 +189,10 @@ def test_charts(win, root, launch):
 
 
 with (
-    TemporaryDirectory() as td,
-    patch.object(outputs.QDesktopServices, "openUrl", return_value=True) as op,
+    test_dir() as td,
+    patch.object(
+        outputs.QDesktopServices, "openUrl", return_value=True
+    ) as op,
 ):
     root = Path(td) / "A # 日本語 %"
     root.mkdir()

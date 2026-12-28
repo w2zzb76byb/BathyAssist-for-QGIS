@@ -1,6 +1,7 @@
 """Column mapping, geometry parity, progress, preview and layered printing."""
 
-import tempfile
+from test_dirs import test_dir
+
 import json
 import time
 from pathlib import Path
@@ -70,7 +71,9 @@ def water(root):
         level_is_el=True,
     )
     vals = io.water_values(rows, spec)
-    assert vals == io.water_values(rows, dict(spec, columns=[2, 2, 3, None]))
+    assert vals == io.water_values(
+        rows, dict(spec, columns=[2, 2, 3, None])
+    )
     assert vals[2] == [46309, 0, -5.4]
     for bad in ([None, 2, 2, None], [2, 2, 2, None], [None, 2, 3, 3]):
         reject(lambda: io.water_values(rows, dict(spec, columns=bad)))
@@ -80,24 +83,34 @@ def water(root):
     relative = dict(spec, level_is_el=False)
     assert io.water_values(rows, relative)[0][1] == 0
     reject(
-        lambda: io.water_values({**rows, 2: {2: 46308.000004, 3: 1}}, relative)
+        lambda: io.water_values(
+            {**rows, 2: {2: 46308.000004, 3: 1}}, relative
+        )
     )
     iso = {
         2: {2: "2026-10-12T15:00:00+00:00", 3: 1},
         3: {2: "2026-10-13 01:00:00", 3: 2},
     }
-    assert io.water_values(iso, dict(spec, zone="+09:00", end=3))[0][:2] == [
+    assert io.water_values(iso, dict(spec, zone="+09:00", end=3))[0][
+        :2
+    ] == [
         46308,
         0,
     ]
-    assert io.suggest({2: {2: 46308, 3: 0.5, 4: 2}}, "")[1] == (2, 3, 4, None)
+    assert io.suggest({2: {2: 46308, 3: 0.5, 4: 2}}, "")[1] == (
+        2,
+        3,
+        4,
+        None,
+    )
 
     def enter(d):
         c = d.findChildren(QComboBox)
         assert [i.currentData() for i in c[2:]] == list(cols)
         assert d.findChildren(QSpinBox)[0].value() == 2
         assert (
-            "2026-10-13 00:00" in d.findChild(QTableWidget).item(1, 2).text()
+            "2026-10-13 00:00"
+            in d.findChild(QTableWidget).item(1, 2).text()
         )
         assert next(
             i for i in d.findChildren(QCheckBox) if "EL" in i.text()
@@ -229,7 +242,8 @@ def plot(root):
         model.display.show_target = False
         fig = profiles.figure(model, 0)
         assert not any(
-            "堆積" in tag for tag in fig.axes[0].get_legend_handles_labels()[1]
+            "堆積" in tag
+            for tag in fig.axes[0].get_legend_handles_labels()[1]
         )
         model.display.show_target = True
         reject(lambda: profiles.export(model, root))
@@ -306,7 +320,7 @@ iface.messageBar.return_value = bar
 iface.mainWindow.return_value = win
 plugin = classFactory(iface)
 plugin.initGui()
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     root = Path(tmp)
     water(root)
     geometry(root)

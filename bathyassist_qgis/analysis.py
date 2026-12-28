@@ -140,10 +140,14 @@ def _saved_count(path):
     ds = ogr.Open(str(path))
     try:
         if ds is None or ds.GetLayerCount() != 1:
-            raise IOError(bi("GeoPackage再読込失敗", "Cannot reopen GeoPackage."))
+            raise IOError(
+                bi("GeoPackage再読込失敗", "Cannot reopen GeoPackage.")
+            )
         count = ds.GetLayer().GetFeatureCount()
         if count < 0:
-            raise IOError(bi("件数を確認できません。", "Cannot verify feature count."))
+            raise IOError(
+                bi("件数を確認できません。", "Cannot verify feature count.")
+            )
         return count
     finally:
         ds = None
@@ -151,14 +155,18 @@ def _saved_count(path):
 
 def _rings(ll):
     """Pack little-endian OGC WKB polygons, one closed five-point ring."""
-    block = np.empty(len(ll), dtype=[("header", "S13"), ("xy", "<f8", (5, 2))])
+    block = np.empty(
+        len(ll), dtype=[("header", "S13"), ("xy", "<f8", (5, 2))]
+    )
     block["header"] = struct.pack("<BIII", 1, 3, 1, 5)
     block["xy"][:, :4] = ll[:, :, ::-1]
     block["xy"][:, 4] = ll[:, 0, ::-1]
     return block
 
 
-def write_cells(path, product, origin, h, support, cancel, progress=None):
+def write_cells(
+    path, product, origin, h, support, cancel, progress=None, lod_spec=None
+):
     q, shape, z, mask, _ = product
     ny, nx = shape
     crs = osr.SpatialReference()
@@ -178,6 +186,13 @@ def write_cells(path, product, origin, h, support, cancel, progress=None):
         (name, ogr.OFTInteger if name in ("id", "support") else ogr.OFTReal)
         for name in names
     ]
+    if lod_spec:
+        threshold = lod_spec["threshold_m"]
+        fields.append(("lod_class", ogr.OFTInteger))
+        fields.extend(
+            (key, ogr.OFTReal)
+            for key in ("retained_m", "lower_m", "upper_m")
+        )
     with _gpkg_writer(path, "cells", crs, ogr.wkbPolygon, fields) as layer:
         values = [*z, z[1] - z[0]] if len(z) == 2 else z
         definition = layer.GetLayerDefn()
@@ -194,16 +209,21 @@ def write_cells(path, product, origin, h, support, cancel, progress=None):
                 -1, 4, 2
             )
             geometries = _rings(ll)
-            rows = np.column_stack([
-                block, np.full(len(block), h*h),
-                *(v[start:start+len(block)] for v in values),
-            ])
+            rows = np.column_stack(
+                [
+                    block,
+                    np.full(len(block), h * h),
+                    *(v[start: start + len(block)] for v in values),
+                ]
+            )
             finite = np.isfinite(rows).tolist()
             for offset, row in enumerate(rows.tolist()):
                 i = start + offset
                 if offset % 512 == 0 and cancel():
                     raise ValueError(_t("中断"))
-                poly = ogr.CreateGeometryFromWkb(geometries[offset].tobytes())
+                poly = ogr.CreateGeometryFromWkb(
+                    geometries[offset].tobytes()
+                )
                 f = ogr.Feature(definition)
                 if poly is None or f.SetGeometry(poly) != 0:
                     raise IOError(_t("格子の保存に失敗"))
@@ -212,14 +232,29 @@ def write_cells(path, product, origin, h, support, cancel, progress=None):
                     if valid:
                         f.SetField(j, v)
                 f.SetField(7, int(support[i]))
+                if lod_spec and support[i] == 3:
+                    delta = row[5]
+                    change = (
+                        1
+                        if delta > threshold
+                        else -1
+                        if delta < -threshold
+                        else 0
+                    )
+                    f.SetField(8, change)
+                    f.SetField(9, delta if change else 0.0)
+                    f.SetField(10, delta - threshold)
+                    f.SetField(11, delta + threshold)
                 if layer.CreateFeature(f) != 0:
                     raise IOError(_t("格子の保存に失敗"))
             if progress:
                 count = start + len(block)
-                progress(sf.Step(
-                    f'{_t("GIS格子を保存")}  {count:,}/{total:,}',
-                    62 + 33*count/total,
-                ))
+                progress(
+                    sf.Step(
+                        f"{_t('GIS格子を保存')}  {count:,}/{total:,}",
+                        62 + 33 * count / total,
+                    )
+                )
         if cancel():
             raise ValueError(_t("中断"))
         if progress:
@@ -245,8 +280,25 @@ def compute(
     beds=None,
     normalize_edges=False,
     zone="+09:00",
+    lod_spec=None,
 ):
     from .engine.correction19 import parse_timezone
+
+    if lod_spec:
+        from . import minlod
+
+        if (
+            len(paths) != 2
+            or opt.epsilon != lod_spec["threshold_m"]
+            or not np.isfinite(opt.epsilon)
+            or opt.epsilon <= 0
+        ):
+            raise minlod.LimitError(
+                bi(
+                    "2回の測量と積算閾値を確認してください。",
+                    "Check both surveys and the integration threshold.",
+                )
+            )
     surveys = []
     for i, p in enumerate(paths):
         with Path(p).open(encoding="utf-8-sig", newline="") as stream:
@@ -262,8 +314,9 @@ def compute(
                     if row.get("gps_valid") != "1":
                         continue
                     try:
-                        lat, lon = float(row["latitude"]), float(
-                            row["longitude"]
+                        lat, lon = (
+                            float(row["latitude"]),
+                            float(row["longitude"]),
                         )
                     except (KeyError, ValueError, TypeError):
                         continue
@@ -371,10 +424,17 @@ def compute(
         with sf.policy.boundary_contact(contact_m):
             progress(sf.Step(_t("面補間"), 16))
             product = sf.grid(
-                [data], opt, outer, holes, cancel,
-                lambda n, total: progress(sf.Step(
-                    _t("面補間") + f"  {n:,}/{total:,}", 16+38*n/total,
-                )),
+                [data],
+                opt,
+                outer,
+                holes,
+                cancel,
+                lambda n, total: progress(
+                    sf.Step(
+                        _t("面補間") + f"  {n:,}/{total:,}",
+                        16 + 38 * n / total,
+                    )
+                ),
             )
         support = np.where(
             product[3], np.isfinite(product[2][0]).astype(int), -1
@@ -411,7 +471,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.15.3",
+        plugin_version="0.21.0",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",
@@ -438,6 +498,16 @@ def compute(
         raise ValueError(_t("格子と支持区分が一致しません。"))
     meta["support_classes"] = entries(len(z) == 1)
     meta["boundary_audit"] = inspect(folder, meta, product[0], z, cancel)
+    if lod_spec:
+        from . import lod_report
+
+        delta = np.where(support == 3, z[1] - z[0], np.nan)
+        record = minlod.surface(folder, delta, opt.h, lod_spec, cancel)
+        meta["minlod"] = record
+        if not cancel():
+            lod_report.surface(
+                folder, delta, product[1], opt.h, record, dates
+            )
     save(folder / "metadata.json", meta)
     if persist:
         np.savez(
@@ -445,7 +515,14 @@ def compute(
         )
     progress(sf.Step(_t("GIS格子を保存"), 62))
     write_cells(
-        folder / "grid.gpkg", product, origin, opt.h, support, cancel, progress
+        folder / "grid.gpkg",
+        product,
+        origin,
+        opt.h,
+        support,
+        cancel,
+        progress,
+        lod_spec,
     )
     if profiles:
         with (folder / "sections.csv").open(

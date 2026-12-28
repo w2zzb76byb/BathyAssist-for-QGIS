@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import numpy as np
-import tempfile
 from pathlib import Path
 from qgis.core import (
     NULL,
@@ -30,7 +30,8 @@ def check(tmp):
         if key == "04":
             assert "~" in s["date"] and not s["refs"] and s["usable"] == 0
             assert all(
-                f["bed_el_m_provisional"] == NULL for f in layer.getFeatures()
+                f["bed_el_m_provisional"] == NULL
+                for f in layer.getFeatures()
             )
         else:
             assert s["outside"] == 2 and len(missing) == 1
@@ -82,7 +83,9 @@ def check(tmp):
         QgsCoordinateReferenceSystem("EPSG:4326"), pt.crs(), pr
     )
     f = QgsFeature(pt.fields())
-    f.setGeometry(QgsGeometry.fromPointXY(tr.transform(QgsPointXY(140, 39))))
+    f.setGeometry(
+        QgsGeometry.fromPointXY(tr.transform(QgsPointXY(140, 39)))
+    )
     f.setAttributes(["1", "1", "in_range", "0", "100", "98", "1"])
     pt.dataProvider().addFeature(f)
     p = layer_tools.snapshot(
@@ -94,7 +97,7 @@ def check(tmp):
     print("EPSG:3857 -> WGS84 OK")
 
 
-with tempfile.TemporaryDirectory() as d:
+with test_dir() as d:
     check(Path(d))
 pr.clear()
 app.exitQgis()

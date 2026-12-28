@@ -25,7 +25,7 @@ check(
     and m.getboolean("experimental"),
     "metadata",
 )
-check(m["version"] == "0.15.3", "review new version and update tests")
+check(m["version"] == "0.21.0", "review new version and update tests")
 for f in [
     Path("README.md"),
     p / "README_EN.md",
@@ -34,7 +34,9 @@ for f in [
 ]:
     s = f.read_text(encoding="utf8")
     check(
-        "Development assistance: ChatGPT (OpenAI)" in s and "Ryuna Abe" in s, f
+        "Development assistance: ChatGPT (OpenAI)" in s
+        and "Ryuna Abe" in s,
+        f,
     )
 if "--release" in sys.argv:
     check(
@@ -48,9 +50,12 @@ if "--release" in sys.argv:
         and m["about"].strip(),
         "presentation",
     )
-    check(m["changelog"].startswith(m["version"] + ":"), "metadata changelog")
     check(
-        Path("CHANGELOG.md").read_bytes() == (p / "CHANGELOG.md").read_bytes(),
+        m["changelog"].startswith(m["version"] + ":"), "metadata changelog"
+    )
+    check(
+        Path("CHANGELOG.md").read_bytes()
+        == (p / "CHANGELOG.md").read_bytes(),
         "changelog mismatch",
     )
     check(
@@ -80,7 +85,9 @@ if "--release" in sys.argv:
         "rights clearance pending",
     )
     check("pending rights" not in m["about"].lower(), "draft metadata")
-    check("license" in m and m["license"] == "GPL-3.0-or-later", "license ID")
+    check(
+        "license" in m and m["license"] == "GPL-3.0-or-later", "license ID"
+    )
     check(
         "contourpy" in m["about"].lower() and "scipy" in m["about"].lower(),
         "dependencies",
@@ -95,11 +102,11 @@ for f in sorted(Path(".").rglob("*")):
     if ".git" in f.parts or "__pycache__" in f.parts:
         continue
     check(not f.is_symlink(), f)
-    if not f.is_file() or f.name == "BathyAssist_for_QGIS_v0.15.3.zip":
+    if not f.is_file() or f.name == "BathyAssist_for_QGIS_v0.21.0.zip":
         continue
     check(
         f.suffix in (".py", ".txt", ".md", ".svg", ".csv", ".json")
-        or f == Path("CITATION.cff")
+        or f in (Path("CITATION.cff"), Path("verify.sh"))
         or f.name in ("LICENSE", ".gitignore", ".gitattributes"),
         f,
     )
@@ -107,18 +114,20 @@ for f in sorted(Path(".").rglob("*")):
     check(
         "\0" not in s
         and not re.search(
-            r'(?i)(?:[a-z]:[\\/]Users[\\/]|'
-            r'/h[o]me/[^/]+/|/U[s]ers/[^/]+/|'
-            r'/work[s]pace/|AKIA[A-Z0-9]{16}|'
-            r'gh[pousr]_[a-z0-9]{30,}|'
-            r'BEGIN [A-Z ]*PRIVATE KEY|'
+            r"(?i)(?:[a-z]:[\\/]Users[\\/]|"
+            r"/h[o]me/[^/]+/|/U[s]ers/[^/]+/|"
+            r"/work[s]pace/|AKIA[A-Z0-9]{16}|"
+            r"gh[pousr]_[a-z0-9]{30,}|"
+            r"BEGIN [A-Z ]*PRIVATE KEY|"
             r'(?:password|api_key|token)\s*=\s*["\x27][^"\x27]{8,})',
             s,
         ),
         f,
     )
     if p in f.parents:
-        check(not any(part.startswith(".") for part in f.parts), "hidden file")
+        check(
+            not any(part.startswith(".") for part in f.parts), "hidden file"
+        )
         check(
             f.suffix not in (".json", ".csv") or f.parent == p / "demo",
             "unexpected data",
@@ -137,10 +146,10 @@ check(
     },
     "unreviewed plugin files",
 )
-out = Path("BathyAssist_for_QGIS_v0.15.3.zip")
+out = Path("BathyAssist_for_QGIS_v0.21.0.zip")
 with zipfile.ZipFile(out, "w") as z:
     for f in files:
-        i = zipfile.ZipInfo(f.as_posix(), (2026, 12, 21, 0, 0, 0))
+        i = zipfile.ZipInfo(f.as_posix(), (2026, 12, 27, 0, 0, 0))
         i.create_system = 3
         i.external_attr = 0o100644 << 16
         z.writestr(i, f.read_bytes(), compress_type=8, compresslevel=9)
@@ -152,7 +161,9 @@ with zipfile.ZipFile(out) as z:
         "ZIP",
     )
 print(
-    "OFFLINE RELEASE CANDIDATE" if "--release" in sys.argv else "LOCAL BUILD",
+    "OFFLINE RELEASE CANDIDATE"
+    if "--release" in sys.argv
+    else "LOCAL BUILD",
     len(files),
     out.stat().st_size,
     hashlib.sha256(out.read_bytes()).hexdigest(),

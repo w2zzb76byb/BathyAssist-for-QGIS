@@ -1,5 +1,5 @@
+from test_dirs import test_dir
 import json
-import tempfile
 from pathlib import Path
 from testflow import opts, paths
 from bathyassist_qgis import profiles as p
@@ -18,7 +18,7 @@ args = (
     spec["outer"],
     spec["holes"],
 )
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     for stage in ["preview", "confirmed"]:
         model = p.calculate(*args, stage=stage)
         model.context.update(confirmed=[dict(display_name=section.id)])

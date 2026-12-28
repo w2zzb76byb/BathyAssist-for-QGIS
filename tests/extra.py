@@ -1,4 +1,4 @@
-import tempfile
+from test_dirs import test_dir
 import csv
 from pathlib import Path
 from unittest.mock import patch
@@ -31,7 +31,9 @@ p = Path("demo/area_before.csv")
 s = core.load_survey(p, "area")
 reject(lambda: core.detect_sections(s, origin, core.Settings()))
 for count in (1, 2, 4):
-    pts = [[x, 12 * k + 0.05 * k * x] for k in range(count) for x in range(40)]
+    pts = [
+        [x, 12 * k + 0.05 * k * x] for k in range(count) for x in range(40)
+    ]
 
     def make(pts):
         ll = sf.geographic(np.asarray(pts), origin)
@@ -74,7 +76,9 @@ except ValueError:
     print("Q29 rejected")
 b.data[:, :2] = np.nan
 reject(lambda: core.default_origin(b))
-reject(lambda: sf.grid([sf.read_area(s, origin)], sf.Options(h=0.001), [], []))
+reject(
+    lambda: sf.grid([sf.read_area(s, origin)], sf.Options(h=0.001), [], [])
+)
 print("Q09/30 GPS, area mode and grid cap OK")
 poly = QgsVectorLayer("Polygon?crs=EPSG:4326", "test", "memory")
 g = QgsGeometry.fromWkt(
@@ -90,10 +94,11 @@ reject(lambda: lines.region(poly))
 print("Q15 polygon with hole, invalid CRS OK")
 for t, z in [(-1, None), (0, 1), (5, 1), (10, 3), (20, 0), (21, None)]:
     assert (
-        correction19.interpolate(t, [0, 10, 20], [1, 3, 0], "previous")[0] == z
+        correction19.interpolate(t, [0, 10, 20], [1, 3, 0], "previous")[0]
+        == z
     )
 print("previous method OK")
-with tempfile.TemporaryDirectory() as tmp:
+with test_dir() as tmp:
     dest = Path(tmp)
     with patch.object(
         a.shutil, "disk_usage", return_value=a.SimpleNamespace(free=0)

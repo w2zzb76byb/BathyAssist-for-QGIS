@@ -1,6 +1,6 @@
+from test_dirs import test_dir
 from pathlib import Path
 from qgis.core import QgsApplication, QgsProject
-import tempfile
 
 
 def start_session():
@@ -39,5 +39,5 @@ def test(root):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as tmp:
+    with test_dir() as tmp:
         test(Path(tmp))

@@ -1,9 +1,8 @@
 """Modeless selection across independent candidate layers."""
 
-from .i18n import tr as _t
+from .i18n import tr as _t, bi
 import json
 import uuid
-from pathlib import Path
 import numpy as np
 from qgis.PyQt.QtWidgets import (
     QDialog,
@@ -16,7 +15,6 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
-    QFileDialog,
     QAbstractItemView,
 )
 from . import overlay
@@ -81,6 +79,10 @@ class Editor(QDialog):
             for text, fn in buttons:
                 b = QPushButton(text)
                 b.clicked.connect(lambda _, cb=fn: self.safe(cb))
+                if fn == self.freeze:
+                    self.save_button = b
+                    b.setObjectName("saveSections")
+                    b.setAutoDefault(False)
                 layout.addWidget(b)
 
         bar(
@@ -97,15 +99,17 @@ class Editor(QDialog):
         self.scope_label = QLabel()
         box.addWidget(self.scope_label)
         self.tree = t = QTreeWidget()
-        t.setHeaderLabels([
-            _t("グループ"),
-            _t("調査日"),
-            _t("候補レイヤ"),
-            _t("長さ m"),
-            _t("方位 °"),
-            _t("元ID"),
-            _t("出典"),
-        ])
+        t.setHeaderLabels(
+            [
+                _t("グループ"),
+                _t("調査日"),
+                _t("候補レイヤ"),
+                _t("長さ m"),
+                _t("方位 °"),
+                _t("元ID"),
+                _t("出典"),
+            ]
+        )
         t.setSelectionMode(
             QAbstractItemView.SelectionMode.ExtendedSelection
         )
@@ -118,17 +122,21 @@ class Editor(QDialog):
             )
         )
         self.weight = QComboBox()
-        self.weight.addItems([
-            _t("調査日等重み"),
-            _t("候補等重み"),
-            _t("法線位置中央値（方向は候補等重み）"),
-        ])
+        self.weight.addItems(
+            [
+                _t("調査日等重み"),
+                _t("候補等重み"),
+                _t("法線位置中央値（方向は候補等重み）"),
+            ]
+        )
         self.end = QComboBox()
-        self.end.addItems([
-            _t("共通投影区間"),
-            _t("端点中央値"),
-            _t("全投影区間（延長注意）"),
-        ])
+        self.end.addItems(
+            [
+                _t("共通投影区間"),
+                _t("端点中央値"),
+                _t("全投影区間（延長注意）"),
+            ]
+        )
         box.addWidget(self.weight)
         box.addWidget(self.end)
 
@@ -173,6 +181,7 @@ class Editor(QDialog):
         )
         bar(
             (_t("診断して統合"), self.combine),
+            (bi("計画条件で比較", "Compare plans"), self.compare_plan),
             (_t("地図で新規作成"), lambda: self.capture(False)),
             (_t("端点編集"), lambda: self.capture(True)),
         )
@@ -287,7 +296,7 @@ class Editor(QDialog):
                         str(f["uid"]),
                         str(info.get("date", _t("不明"))),
                         map_layer.name(),
-                        f"{np.linalg.norm(b-a):.2f}",
+                        f"{np.linalg.norm(b - a):.2f}",
                         f"{np.degrees(np.arctan2(*(b - a))) % 360:.2f}",
                         str(f["uid"]),
                         str(f["source"])[:8],
@@ -309,9 +318,13 @@ class Editor(QDialog):
     def sync(self):
         rows = list(self.selected())
         for map_layer in self.active():
-            map_layer.selectByIds([
-                f.id() for layer, f in rows if layer.id() == map_layer.id()
-            ])
+            map_layer.selectByIds(
+                [
+                    f.id()
+                    for layer, f in rows
+                    if layer.id() == map_layer.id()
+                ]
+            )
         if rows:
             self.p.iface.setActiveLayer(rows[0][0])
 
@@ -322,7 +335,10 @@ class Editor(QDialog):
         return rows[0]
 
     def write(self, ab, info, pair=None):
-        if pair and pair[0].customProperty("bathyassist/kind") == "original":
+        if (
+            pair
+            and pair[0].customProperty("bathyassist/kind") == "original"
+        ):
             info = dict(
                 info,
                 parent_candidate=info.get("candidate_uuid"),
@@ -464,9 +480,16 @@ class Editor(QDialog):
         self.sync()
         self.refresh()
 
-    def preview(self, items, text):
+    def preview(self, items, text, planned=False):
         temp = lines.candidate_layer()
-        temp.setName(_t("提案線（取消で破棄）"))
+        temp.setName(
+            bi(
+                "計画測線（取消で破棄）",
+                "Planned section (discard on cancel)",
+            )
+            if planned
+            else _t("提案線（取消で破棄）")
+        )
         lines.decorate(temp, "#e50067")
         for uid, ab in items:
             f = QgsFeature(temp.fields())
@@ -484,7 +507,15 @@ class Editor(QDialog):
         lid = temp.id()
         try:
             msg = QMessageBox(self)
-            msg.setWindowTitle(_t("診断と地図プレビュー ｜ 赤紫が提案線"))
+            msg.setWindowTitle(
+                bi(
+                    "診断と地図プレビュー ｜ 赤紫が計画測線",
+                    "Preview | Planned lines in magenta",
+                )
+                if planned
+                else _t("診断と地図プレビュー ｜ 赤紫が提案線")
+            )
+            msg.setTextFormat(Qt.TextFormat.PlainText)
             msg.setText(
                 text
                 + _t(
@@ -504,9 +535,16 @@ class Editor(QDialog):
             if pr.mapLayer(lid):
                 pr.removeMapLayer(lid)
 
-    def combine(self):
+    def inputs(self, planned=False):
         rows = list(self.selected())
-        if len(rows) < 2:
+        if not rows and planned:
+            raise ValueError(
+                bi(
+                    "元候補を選択してください。",
+                    "Select source candidates.",
+                )
+            )
+        if not planned and len(rows) < 2:
             raise ValueError(_t("2本以上を選択してください。"))
         origin = np.mean(
             sorted(
@@ -518,9 +556,9 @@ class Editor(QDialog):
         for map_layer, f in rows:
             info = json.loads(f["details"] or "{}")
             group = self.groups.get((map_layer.id(), f.id()), str(f["uid"]))
-            if "parallel" in info:
+            if "parallel" in info or "plan" in info:
                 raise ValueError(_t("制約前の候補を選択してください。"))
-            if self.parallel.isChecked() and "merge" in info:
+            if (planned or self.parallel.isChecked()) and "merge" in info:
                 if info.get("edits") or not np.allclose(
                     core.to_xy(
                         endpoints(map_layer, f), info["origin_lat_lon"]
@@ -546,8 +584,29 @@ class Editor(QDialog):
                         )
                     )
             else:
+                spread = {}
+                if (
+                    "p95_cross_m" in info
+                    and not info.get("edits")
+                    and "original_a_en" in info
+                    and "original_b_en" in info
+                    and "origin_lat_lon" in info
+                ):
+                    current = core.to_xy(
+                        endpoints(map_layer, f), info["origin_lat_lon"]
+                    )
+                    original = [
+                        info["original_a_en"],
+                        info["original_b_en"],
+                    ]
+                    if any(
+                        np.allclose(line, original, rtol=0, atol=1e-5)
+                        for line in (current, current[::-1])
+                    ):
+                        spread["p95_cross_m"] = info["p95_cross_m"]
                 records.append(
                     dict(
+                        **spread,
                         candidate_uuid=info.get("candidate_uuid"),
                         id=str(info.get("original_source", f["source"]))
                         + "/"
@@ -570,6 +629,58 @@ class Editor(QDialog):
                 self.limits[2].value() / 100,
             ),
         )
+
+        return origin, args
+
+    def compare_plan(self, demo=False):
+        from .plan_ui import PlanDialog
+
+        origin, args = self.inputs(True)
+        bearing = (
+            float(self.bearing.text())
+            if self.bearing.isEnabled() and self.bearing.text().strip()
+            else None
+        )
+        dlg = PlanDialog(
+            self, args[0], args[1:], bearing, demo, origin=origin
+        )
+        try:
+            if not dlg.exec() or not dlg.proposal:
+                return
+            results = self.diagnostics = dlg.proposal
+        finally:
+            dlg.deleteLater()
+
+        def geo(r):
+            ab = np.asarray(r["ab"])
+            if np.max(np.linalg.norm(ab, axis=1)) > 10000:
+                raise ValueError(
+                    bi(
+                        "計画線の端点が原点から10 kmを超えます。",
+                        "A planned endpoint exceeds 10 km from origin.",
+                    )
+                )
+            return surface.geographic(ab, origin).tolist()
+
+        items = [(r["group"], geo(r)) for r in results]
+        text = bi(
+            "計画候補　測線長 / 間隔変更による移動 / 抽出半幅",
+            "Plan  Length / spacing shift / half-width",
+        )
+        text += "\n" + "\n".join(
+            f"{r['group']}   {r['length_m']:.3f} m / "
+            f"{abs(r['spacing_shift_m']):.3f} m / "
+            + ("—" if r["half_m"] is None else f"±{r['half_m']:.4f} m")
+            for r in results[:10]
+        )
+        if len(results) > 10:
+            text += "\n…"
+        if self.preview(items, text, planned=True):
+            self.add_set(results, geo, origin, planned=True)
+
+    def combine(self):
+        origin, args = self.inputs()
+        records = args[0]
 
         def geo(r):
             return surface.geographic(np.asarray(r["ab"]), origin).tolist()
@@ -616,11 +727,21 @@ class Editor(QDialog):
         )
         if not self.preview([(r["group"], geo(r)) for r in results], text):
             return
+        self.add_set(results, geo, origin)
+
+    def add_set(self, results, geo, origin, planned=False):
         layer = lines.candidate_layer()
-        layer.setName(_t("平行制約 候補（未確定）"))
+        caption = (
+            bi("計画測線", "Survey plan") if planned else _t("平行制約")
+        )
+        layer.setName(
+            bi("計画測線 候補（未確定）", "Plan (draft)")
+            if planned
+            else _t("平行制約 候補（未確定）")
+        )
         lines.decorate(layer, "#893cba")
         layer.startEditing()
-        layer.beginEditCommand(_t("平行制約"))
+        layer.beginEditCommand(caption)
         try:
             for r in results:
                 f = QgsFeature(layer.fields())
@@ -628,13 +749,17 @@ class Editor(QDialog):
                 f["source"] = uuid.uuid4().hex
                 f["details"] = json.dumps(
                     dict(
-                        date=_t("平行制約"),
+                        date=caption,
                         origin_lat_lon=origin,
                         candidate_uuid=uuid.uuid4().hex,
-                        parallel=r,
+                        **({"plan": r} if planned else {"parallel": r}),
                     ),
                     ensure_ascii=False,
                 )
+                if len(f["details"]) > 1000000:
+                    raise ValueError(
+                        bi("候補が多すぎます。", "Too many sources.")
+                    )
                 f.setGeometry(
                     QgsGeometry.fromPolylineXY(
                         [QgsPointXY(x, y) for y, x in geo(r)]
@@ -718,31 +843,21 @@ class Editor(QDialog):
             self.refresh()
 
     def freeze(self):
+        from .confirmation import confirm
+
+        if self.p.saving_sections:
+            return
         self.sync()
-        ls = [
-            map_layer
-            for map_layer in candidates()
-            if map_layer.selectedFeatureCount()
-        ]
-        if not ls:
+        pairs = list(self.selected())
+        if not pairs:
             raise ValueError(_t("確定する候補を選択してください。"))
         copy = lines.candidate_layer()
-        for map_layer, f in self.selected():
+        for map_layer, f in pairs:
             f["uid"] = self.groups.get((map_layer.id(), f.id()), f["uid"])
             if not copy.dataProvider().addFeature(f):
                 raise ValueError(_t("候補コピー失敗"))
         copy.selectAll()
-        names = lines.naming(self, copy)
-        if not names:
-            return
-        path = QFileDialog.getExistingDirectory(self, _t("確定線の保存先"))
-        if path:
-            pairs = list(self.selected())
-            saved = lines.freeze(copy, Path(path), names)
-            self.p.iface.setActiveLayer(saved)
-            overlay.retire(pairs, self.active())
-            self.p.clear_notice()
-            self.refresh()
+        confirm(self.p, self, copy, pairs, self.active())
 
 
 class Pick(QgsMapTool):
@@ -757,7 +872,9 @@ class Pick(QgsMapTool):
             map_layer.id(): map_layer.selectedFeatureIds()
             for map_layer in candidates()
         }
-        self.standard = bool(int(QSettings().value("bathyassist/mapStyle", 0)))
+        self.standard = bool(
+            int(QSettings().value("bathyassist/mapStyle", 0))
+        )
         self.down = None
         self.pan = False
 
