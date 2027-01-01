@@ -12,5 +12,7 @@ CASES = (
     "area_regression_en boundary_cases v07 v06 v05 research "
     "interaction space_test investigate install_test privacy verify "
     "extra gui_chain boundary acceptance units21 water22 water22_en "
-    "sonar22 sonar22_en weights22 weights22_en combined22 combined22_en"
+    "sonar22 sonar22_en weights22 weights22_en combined22 combined22_en "
+    "auto23 auto23_en gaugegui23 gaugegui23_en point23 point23_en "
+    "bridge23 bridge23_en linked23 linked23_en"
 ).split()

@@ -468,7 +468,7 @@ def export(project, folder, ids=None, *, receipt=None):
             return out / name
 
         audit = dict(
-            version="0.22.0-dev2",
+            version="0.22.0-dev3",
             context=project.context,
             origin=project.origin,
             outer=project.outer,
@@ -1062,6 +1062,7 @@ def dialog(plugin, preferred_line=None):
         panel.line.clear()
         panel.line.blockSignals(False)
         panel.controls.mode.setCurrentIndex(0)
+        panel.controls.set_project(None)
         panel.clear()
         tabs.setTabEnabled(lod_tab, False)
         tabs.setTabEnabled(review_tab, False)
@@ -1354,6 +1355,7 @@ def dialog(plugin, preferred_line=None):
         if stage == "confirmed":
             review.line.setCurrentIndex(index.currentIndex())
             panel.line.setCurrentIndex(index.currentIndex())
+            panel.controls.set_project(pr)
         flags["show_change_fill"].setText(
             bi("堆積・侵食（参考表示）", "Deposition/erosion (preview)")
             if stage == "preview"

@@ -34,7 +34,7 @@ if __name__ == "__main__":
             board.setText.assert_called_once_with(about.environment())
             fields = board.setText.call_args.args[0].splitlines()
             assert len(fields) == 6
-            assert fields[0] == "BathyAssist 0.22.0-dev2"
+            assert fields[0] == "BathyAssist 0.22.0-dev3"
             assert fields[4] in (
                 "OS Linux", "OS Windows", "OS macOS", "OS Other"
             )

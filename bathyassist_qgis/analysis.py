@@ -35,6 +35,7 @@ def correct(
     salinity=0,
     speed=1500,
     survey_sources=None,
+    depth_u_m=None,
 ):
     from .engine import correction16, correction19
     from .water_merge import Merged, WaterSet, load
@@ -43,6 +44,11 @@ def correct(
         water = load(water, zone)
     merged = isinstance(water, Merged)
 
+    if depth_u_m is not None and not merged:
+        raise ValueError(bi(
+            "測深 u には水位の自動重み付けが必要です。",
+            "Depth u requires automatic water weighting.",
+        ))
     args = [
         "--raw",
         *map(str, paths),
@@ -70,7 +76,7 @@ def correct(
                 raise ValueError("Multi-file water requires 3.1.19")
             correction19.main(
                 args, merged=water if merged else None,
-                survey_sources=survey_sources,
+                survey_sources=survey_sources, depth_u_m=depth_u_m,
             )
         else:
             (correction19 if version else correction16).main(args)
@@ -313,6 +319,10 @@ def compute(
                     "Check both surveys and the integration threshold.",
                 )
             )
+        if "water_link" in lod_spec:
+            from .bed_limit import verify
+
+            verify(paths, lod_spec, cancel)
     surveys = []
     for i, p in enumerate(paths):
         with Path(p).open(encoding="utf-8-sig", newline="") as stream:
@@ -485,7 +495,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.22.0-dev2",
+        plugin_version="0.22.0-dev3",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",

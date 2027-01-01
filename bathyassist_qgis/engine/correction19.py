@@ -1269,6 +1269,10 @@ def write_csv(path: Path, records: list[dict], fields: list[str]) -> None:
                         "longitude",
                         "date_excel",
                         "time_excel",
+                        "water_u_m",
+                        "bed_water_u_m",
+                        "depth_u_m",
+                        "bed_u_m",
                     ]
                     else v
                 )
@@ -2042,6 +2046,8 @@ def _process_single_dataset(
             ),
             "review_depth_flag": int(review_basis > args.review_depth),
         })
+        if args.point_uncertainty:
+            args.point_uncertainty.update(result, j)
         if any(
             isinstance(v, float) and not math.isfinite(v)
             for v in result.values()
@@ -2275,6 +2281,8 @@ def _process_single_dataset(
         + "; no extrapolation",
         duplicate_policy="元行と重複を保持。unique_xy_medianのみ座標ごとの中央値。",
     )
+    if args.point_uncertainty:
+        summary["point_uncertainty"] = args.point_uncertainty.summary(allrows)
     if args.water_audit:
         summary["water_gap_rows"] = sum(
             r["water_coverage"] == "gap" for r in allrows
@@ -2382,7 +2390,7 @@ def _write_single_dataset_outputs(
     )
 
 
-def main(argv=None, *, merged=None, survey_sources=None):
+def main(argv=None, *, merged=None, survey_sources=None, depth_u_m=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--raw",
@@ -2513,6 +2521,15 @@ def main(argv=None, *, merged=None, survey_sources=None):
     has_water = args.water is not None or merged is not None
     args.blocked = merged.blocked if merged else frozenset()
     args.water_audit = merged.audit if merged else None
+    args.point_uncertainty = None
+    if depth_u_m is not None or (
+        merged and merged.audit.get("weighting") in ("instrument", "estimate")
+    ):
+        from .water_uncertainty import PointUncertainty
+
+        args.point_uncertainty = PointUncertainty(
+            merged, args.water_method, depth_u_m
+        )
     args.survey_sources = survey_sources or {}
     include_header = not args.no_annotated_header
     if not has_water:
@@ -3024,6 +3041,8 @@ def main(argv=None, *, merged=None, survey_sources=None):
             ),
         )
         top_summary.update(reference_times)
+        if args.point_uncertainty:
+            top_summary["point_uncertainty"] = args.point_uncertainty.model
         if merged:
             top_summary["water_gap_rows"] = sum(
                 fs["water_gap_rows"] for fs in file_summaries

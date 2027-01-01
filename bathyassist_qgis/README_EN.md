@@ -1,4 +1,15 @@
-# BathyAssist for QGIS 0.22.0-dev2
+# BathyAssist for QGIS 0.22.0-dev3
+
+## Automatic weighting of independent water gauges
+
+1. In 02 or 07 open **Multiple…** beside the water Excel input. **Keep exact matching for parts of a single instrument log.** Enable **Weight simultaneous readings** only for independent instruments observing the same water level at one site and datum. Supply one workbook per device.
+2. Confirm time alignment, datum and independence. Supply a justified positive tolerance in metres for the full spread of simultaneous readings. This check precedes averaging and is separate from uncertainty.
+3. **From instrument standard uncertainty** uses a positive standard uncertainty u in metres per instrument. Values of 0.005 and 0.010 give a weight ratio of 4 to 1. Check the meaning of any manufacturer ± specification before use. A tolerance or expanded uncertainty is not itself a standard uncertainty.
+4. **Estimate from simultaneous readings** uses elevations at the exact milliseconds shared by all instruments. It requires at least three independent instruments and 30 common times. Differences between two instruments alone cannot separate their variances. An unstable fit stops the run. Equal and manual weights do not estimate u.
+5. Preview weights and inspect offset and anomaly flags before proceeding. Flags neither correct biases nor discard readings. Review sources and diagnostics in water_merge.json.
+6. Enter the independent standard uncertainty of corrected depth in metres. A blank means unknown and explicit zero allows a water-only trial. Retain the all-row corrected CSVs. Select **Use corrected point uncertainties** in 04 or 07, or in the minLoD tab after a comparison in 05. Do not enter depth a second time in additional u.
+
+[Model and limitations](MINLOD.md)　One uniform threshold is applied to the comparison. Check shared bias and vertical datum separately.
 
 ## Multiple sounding CSVs
 
@@ -9,7 +20,7 @@ Select **Multiple…** beside the first raw CSV input in 02, then **Add CSVs…*
 - Parts are sorted by time. Matching sets of positions, depths, temperatures and counts at the same millisecond across files are retained once. Conflicting or unverifiable overlaps stop processing. Repeated pings within a file are preserved. Tracks break at file boundaries.
 - Review survey_merge.json and the row maps such as merged_01_rows.csv. Use input_slot for selection order and survey_index for the chronological ID in the combined points CSV. The all-row correction CSV and point layer include survey_source_id, source_csv_row and track_segment_id. Protect filenames and observation details when sharing.
 
-## Optional weighting of simultaneous levels
+## Manual relative weighting of simultaneous levels
 
 Exact matching is the default. Only enable **Weight simultaneous readings** in the multiple Excel dialog for justified small differences on the same gauge and datum. Enter a positive **Tolerance (m)** and a positive **Relative weight** per workbook.
 
@@ -19,7 +30,7 @@ Exact matching is the default. Only enable **Weight simultaneous readings** in t
 
 ## Working with multiple water workbooks
 
-**0.22.0-dev2 · Experimental local test build**　Contact ryuna.abe.dev@gmail.com
+**0.22.0-dev3 · Experimental local test build**　Contact ryuna.abe.dev@gmail.com
 
 1. Keep your earlier installer and use an empty project, a separate profile and a fresh output folder. In tool 02 or 07 (batch analysis) choose **Multiple…** beside the Excel input, then **Add…**. Select two or more files from one gauge. You can add files from other folders. There is no fixed file count cap. Reading and sorting observations requires time and memory.
 2. Check the first sheet of each file. Use A date, B time, C relative level and optional D elevation, or C timestamp and D elevation. Prepare nonstandard columns separately. Use metres, a single gauge, UTC offset and known vertical datum. These are user declarations. Do not mix elevation data and relative-only series.
@@ -31,7 +42,7 @@ Exact matching is the default. Only enable **Weight simultaneous readings** in t
 
 Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
 
-## 0.22.0-dev2　Sharing section comparisons
+## 0.22.0-dev3　Sharing section comparisons
 
 In 05, calculate a confirmed or repeat comparison. Choose **Report ZIP** on the display and export tab. The default is **Off**. Save one, selected or all sections. Standard reports are saved first. Review the ZIP path and expand the file list before confirming. Declining or cancelling keeps the reports. No automatic upload takes place.
 
@@ -79,7 +90,7 @@ Choose **05 → Survey plan demo** to compare spacing, length and sampling half-
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.22.0-dev2 · Experimental** — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.22.0-dev3 · Experimental** — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
 
 ## Which map in 03?
@@ -127,7 +138,7 @@ BathyAssist compares repeated sonar surveys. It corrects depths using recorded w
 
 Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. BathyAssist does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.22.0-dev2.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.22.0-dev3.zip** without unpacking it. A separate QGIS profile can keep an older version available.
 2. Restart QGIS. Open **BathyAssist → About BathyAssist**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
@@ -191,14 +202,14 @@ The machine-readable folders, schema keys, support codes and identifiers stay st
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
 
-### Survey times in 0.22.0-dev2
+### Survey times in 0.22.0-dev3
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### Working with sites
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### Working with 0.22.0-dev2
+### Working with 0.22.0-dev3
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
 - In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.

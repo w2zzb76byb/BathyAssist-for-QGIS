@@ -1,6 +1,32 @@
 # 検出限界を使って河床の差を確認する
 
-BathyAssist for QGIS 0.20.0　試験版
+BathyAssist for QGIS 0.22.0-dev3　試験版
+
+## 補正測点の不確かさと連携
+
+02・07で独立した水位計の自動重み付けを選びます。04・05で再利用する場合は、補正済み全行CSVが必要です。記録のない旧版のデータや保存面のみの場合は、既存の手動設定を使ってください。
+
+- 各水位計の標準不確かさを uᵢ とし、同時刻に利用できる機器間で 1/uᵢ² を正規化した重み αᵢ を使います。統合水位は ΣαᵢHᵢ、標準不確かさは √Σ(αᵢuᵢ)² です。同じ表で重複した行は1回、独立した機器で偶然一致した値は機器ごとに数えます。水位の変動自体を機器誤差として扱いません。
+- 自動推定では全台同時の標高差の標本分散を使います。誤差が定常で機器間で無相関と仮定し、各組の分散を2台の分散の和とみなして最小二乗で解きます。共通30時刻は処理開始の下限です。時刻ずれ、波や場所の違い、自己相関、共通の偏り、校正のずれがあると、推定値や重みが妥当でないことがあります。推定した重み自体の不確かさは含みません。
+- 5時刻以上の組では平均差の偏りと、中央値から離れた差を点検します。診断は目安です。偏りを含む記録は基準を調べ、必要なら原本側で対応します。water_merge.json で使用した観測値と診断を確認してください。
+- 測点ごとに水位成分を補間係数倍し、異なる機器・時刻の寄与を二乗和の平方根で合成します。直前値の場合はその観測を使います。欠測区間や観測範囲外には付けません。河床標高は水面標高から補正後の水深を引くため、基準水面を二重に加えません。water_u_m と bed_water_u_m に水位成分、water_terms に元観測の識別子と寄与を記録します。測深 u があれば depth_u_m に保存し、bed_u_m に水位と測深の合成値を記録します。
+- 各調査で有効測点の水位 u と測深 u の最大値をそれぞれ採り、独立な追加 u と二乗和で合成します。反復比較では各時間窓を使います。測深 u が空欄なら追加 u にその分を含めます。水位のみの試算では明示的に 0 を入れます。同じ成分を重ねて入力しないでください。
+- 同一原本の同時刻を再利用したときは、両調査の全対象測点に共通する寄与から共分散の下限 C を求めます。閾値 T = k √(uA² + uB² − 2C) を断面または面の全体に適用します。一部の点だけで共有する観測や、別保存で内容のハッシュが変わった表では相殺が過小になる場合があります。全成分が相殺され T が 0 なら停止します。
+- water_link に集計根拠を記録します。係数 k の初期値は 1.96 です。仮定した入力成分に基づく一律の上限で、各セルの精度、95%の検出保証、体積の信頼区間を表しません。空間補間、水平位置、系統誤差等は別途評価してください。
+
+## Linked detection limit and diagnostics
+
+Use automatic gauge weights in 02 or 07. Reuse the full corrected CSVs in 04 or 05. Older results without contributions and saved surfaces alone require a different threshold mode.
+
+For n independent devices with stationary, unbiased errors, let s²ᵢⱼ be the sample variance of paired elevation differences at times shared by all devices. The least-squares estimate is vᵢ = (Σⱼ≠ᵢ s²ᵢⱼ − Σₐ<ᵦ s²ₐᵦ / (n−1)) / (n−2). Require n ≥ 3 and at least 30 common times. This is a minimum sample guard, not a precision guarantee. Reject nonpositive or unstable estimates. Timing errors, autocorrelation, shared drift and different local water surfaces can invalidate the model. Uncertainty in estimated weights is excluded.
+
+For each pair with at least five matches, flag a mean difference exceeding three times the larger of the observed and expected standard deviation of differences divided by √count. Flag deviations from the median exceeding three times the larger of 1.4826 MAD and the expected standard deviation. For shorter pairs with known uncertainties, flag absolute differences beyond three expected standard deviations. A numerical floor applies. These are review flags only.
+
+Use uᵢ = √vᵢ or supplied standard uncertainties. At each time normalize inverse variances over available devices. Combine readings using these weights and propagate each contribution αᵢuᵢ through temporal interpolation. Treat different instruments and times as independent. Previous-value alignment reuses the selected observation. The reference level cancels from the bed elevation equation. Full data retain water_terms keyed by workbook digest and UTC millisecond. Protect this provenance when sharing.
+
+For each survey or repeat window combine the maximum water u, maximum depth u and independent additional u in quadrature. For each original reading use the minimum nonnegative contribution across all valid inputs on each side, taking absent terms as zero. The sum of products of these two minima gives a covariance floor C for any pair. Apply T = k √(uA² + uB² − 2C) uniformly. Partial reuse or resaving a workbook with different bytes can underestimate cancellation. A fully cancelled zero threshold is rejected. Inspect water_link for the input bounds. Spatial interpolation, horizontal uncertainty and systematic effects are outside this input model. The default k of 1.96 does not establish 95% coverage or a volume confidence interval.
+
+[Variance separation for multiple instruments (NIST)](https://tf.nist.gov/general/pdf/794.pdf)
 
 ## 05　横断面
 

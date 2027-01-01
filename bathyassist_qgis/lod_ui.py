@@ -43,6 +43,11 @@ def caption(spec):
         )
     else:
         result += bi("   手動設定", "   Manual")
+    if spec.get("water_link"):
+        link = spec["water_link"]
+        result += bi("   水位連携・一律上限", "   Linked input bound")
+        if any(link["water_only"]):
+            result += bi("（水位のみの調査あり）", " (water-only input)")
     return result
 
 
@@ -72,6 +77,11 @@ class Controls(QGroupBox):
             bi("標準不確かさから計算", "Propagate standard uncertainties"),
             "propagated",
         )
+        self.mode.addItem(bi(
+            "補正測点の不確かさと連携", "Use corrected point uncertainties",
+        ), "linked")
+        self.project = None
+        self.budgets = None
         layout.addWidget(self.mode)
         self.fixed = eps if self.area else field("Fixed")
         self.original = self.fixed.text()
@@ -121,6 +131,29 @@ class Controls(QGroupBox):
             1,
             4,
         )
+        self.link_box = QWidget()
+        link_grid = QGridLayout(self.link_box)
+        link_grid.setContentsMargins(0, 0, 0, 0)
+        self.extra_a, self.extra_b = field("ExtraA"), field("ExtraB")
+        self.factor = field("LinkedK", "1.96")
+        for j, (name, edit) in enumerate((
+            (bi("追加 u A (m)", "Extra u A (m)"), self.extra_a),
+            (bi("追加 u B (m)", "Extra u B (m)"), self.extra_b),
+            (bi("包含係数 k", "Factor k"), self.factor),
+        )):
+            link_grid.addWidget(QLabel(name), 0, j)
+            link_grid.addWidget(edit, 1, j)
+            edit.setAccessibleName(name)
+            edit.textChanged.connect(self.update_state)
+        link_grid.addWidget(info(bi(
+            "水位と測深 u を継承。追加 u は独立成分だけを指定します。"
+            "測深 u が未設定ならここに入力。水位のみの試算は 0。"
+            "有効測点の一律上限で、同じ水位観測の共通分を考慮します。",
+            "Uses water and depth u. Add independent terms only. If depth "
+            "u is missing enter it here, or 0 for water only. One bound "
+            "covers valid input points and accounts for shared readings.",
+        )), 2, 0, 1, 3)
+        layout.addWidget(self.link_box)
         self.basis = field("Basis")
         self.basis.setMaxLength(160)
         self.basis.setPlaceholderText(
@@ -152,8 +185,58 @@ class Controls(QGroupBox):
             edit.textChanged.connect(self.update_state)
         self.update_state()
 
+    def linked(self):
+        return self.mode.currentData() == "linked"
+
+    def set_project(self, project):
+        self.project = project
+        self.budgets = None
+        self.extra_a.clear()
+        self.extra_b.clear()
+        self.update_state()
+
+    def from_inputs(self, budgets):
+        from .bed_limit import linked
+
+        spec = linked(
+            budgets, self.extra_a.text().strip(), self.extra_b.text().strip(),
+            self.factor.text(), self.basis.text(),
+        )
+        if self.area:
+            self.replace_text(str(spec["threshold_m"]))
+        return spec
+
     def value(self):
         mode = self.mode.currentData()
+        if self.linked():
+            if self.project is None:
+                raise limits.LimitError(bi(
+                    "入力概要で連携結果を確認できます。",
+                    "The input summary will show the linked threshold.",
+                ))
+            if self.budgets is None:
+                from .bed_limit import pair
+                from .engine.core import sha_file
+                from pathlib import Path
+
+                surveys = self.project.surveys
+                paths = [Path(s.path) for s in surveys]
+                try:
+                    if any(sha_file(p) != s.sha256
+                           for p, s in zip(paths, surveys)):
+                        raise limits.LimitError(bi(
+                            "測点が変わりました。再計算してください。",
+                            "Points changed. Recalculate the profiles.",
+                        ))
+                    self.budgets = pair(
+                        paths, [set(map(int, s.rows)) for s in surveys]
+                    )
+                except OSError as exc:
+                    raise limits.LimitError(bi(
+                        "測点の読込に失敗しました。",
+                        "Cannot read the corrected points.",
+                    )) from exc
+            return self.from_inputs(self.budgets)
         if mode == "off":
             return None
         if mode == "manual":
@@ -176,8 +259,9 @@ class Controls(QGroupBox):
 
     def update_state(self, *_):
         mode = self.mode.currentData()
-        prop = mode == "propagated"
-        self.assumptions.setVisible(prop)
+        prop = mode in ("linked", "propagated")
+        self.assumptions.setVisible(mode == "propagated")
+        self.link_box.setVisible(self.linked())
         self.basis.setVisible(mode != "off")
         self.help.setVisible(mode != "off")
         if self.area:
@@ -198,7 +282,8 @@ class Controls(QGroupBox):
         except limits.LimitError as e:
             if prop and self.area:
                 self.replace_text("")
-            self.hint.setStyleSheet("color:#ac441c")
+            pending = self.area and self.linked()
+            self.hint.setStyleSheet("" if pending else "color:#ac441c")
             self.hint.setText(str(e))
         self.changed.emit()
 

@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from zipfile import BadZipFile
 
+from . import gauge_stats as gs
 from .engine import core, correction19 as c
 from .i18n import bi, tr as _t
 
@@ -20,6 +21,9 @@ class WaterSet:
     # and one positive relative weight per source are both required to opt in.
     weights: tuple[float, ...] = ()
     tolerance_m: float = 0.0
+    mode: str = ""  # Empty preserves strict/manual contracts and digests.
+    uncertainties_m: tuple[float, ...] = ()
+    independent: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,14 +64,41 @@ def check(spec):
             "許容する最大間隔を0.001秒以上で入力してください。",
             "Enter a finite maximum interval of at least 0.001 seconds.",
         ))
-    if spec.weights or spec.tolerance_m != 0:
+    if (spec.mode not in ("", "equal", *gs.AUTO)
+            or (spec.mode and spec.weights)
+            or (spec.mode != "instrument" and spec.uncertainties_m)
+            or (spec.mode not in gs.AUTO and spec.independent)):
+        raise ValueError(bi(
+            "水位の統合方式と入力値を確認してください。",
+            "Check the water merge mode and its settings.",
+        ))
+    if spec.mode in gs.AUTO and spec.independent is not True:
+        raise ValueError(bi(
+            "同じ地点で独立した水位計の観測であることを確認してください。",
+            "Confirm independent gauges at the same location.",
+        ))
+    if spec.mode == "estimate" and len(spec.sources) < 3:
+        raise ValueError(bi(
+            "自動推定には独立した水位計が3台以上必要です。",
+            "Estimation needs at least three independent gauges.",
+        ))
+    if spec.mode == "instrument" and (
+        len(spec.uncertainties_m) != len(spec.sources)
+        or not all(_positive(v) for v in spec.uncertainties_m)
+    ):
+        raise ValueError(bi(
+            "各水位計の標準不確かさ（m）に正の有限値を入力してください。",
+            "Enter each positive finite standard uncertainty in metres.",
+        ))
+    if spec.mode or spec.weights or spec.tolerance_m != 0:
         if not _positive(spec.tolerance_m):
             raise ValueError(bi(
                 "許容する水位差（m）に正の有限値を指定してください。",
                 "Enter a positive, finite level tolerance in metres.",
             ))
-        if len(spec.weights) != len(spec.sources) or not all(
-            _positive(v) for v in spec.weights
+        if not spec.mode and (
+            len(spec.weights) != len(spec.sources)
+            or not all(_positive(v) for v in spec.weights)
         ):
             raise ValueError(bi(
                 "各ファイルに正の有限の重みを入力してください。",
@@ -86,8 +117,9 @@ def _inputs(spec, cancel):
         if cancel():
             raise ValueError(_t("中断"))
         p = Path(path)
-        weight = float(spec.weights[i]) if spec.weights else None
-        items.append((p.name, core.sha_file(p), datum.strip(), weight, p))
+        params = spec.uncertainties_m or spec.weights
+        value = float(params[i]) if params else None
+        items.append((p.name, core.sha_file(p), datum.strip(), value, p))
     return sorted(items)
 
 
@@ -101,6 +133,12 @@ def _digest(items, spec, zone):
         record.update(
             policy="water-merge-weighted-1",
             tolerance_m=float(spec.tolerance_m),
+            files=[item[:4] for item in items],
+        )
+    if spec.mode:
+        record.update(
+            policy="water-merge-statistics-1", mode=spec.mode,
+            independent=spec.independent, tolerance_m=float(spec.tolerance_m),
             files=[item[:4] for item in items],
         )
     return sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
@@ -130,11 +168,7 @@ def _reject(audit, by_id, reason, first, second, key):
     raise Conflict(reason + " / ".join(refs) + " " + first[key], audit)
 
 
-def _weighted_group(rows, by_id, audit, key):
-    """Resolve one exact time once, without pairwise averaging."""
-    def weight(row):
-        return by_id[row["water_source_id"]]["weight"]
-
+def _validate_group(rows, by_id, audit, key):
     # One workbook cannot resolve an internal contradiction by weighting
     # itself. Repeated identical records from it get a single vote.
     first = {}
@@ -166,12 +200,44 @@ def _weighted_group(rows, by_id, audit, key):
             ).format(diff, tolerance), low, high, key)
         spread[field] = float(diff)
 
+    return spread
+
+
+def _components(result, kept, by_id, audit):
+    """Independent contributions in metres, keyed by workbook hash."""
+    if audit.get("weighting") not in gs.AUTO:
+        return
+    sources = [by_id[r["water_source_id"]] for r in kept]
+    total = math.fsum(s["weight"] for s in sources)
+    terms = {
+        s["sha256"]: (s["weight"] / total) * s["u_m"]
+        for s in sources
+    }
+    u = math.hypot(*terms.values())
+    if not all(_positive(x) for x in [*terms.values(), u]):
+        raise Conflict(bi(
+            "水位の不確かさが計算範囲外です。",
+            "Water uncertainty exceeds the numeric range.",
+        ), audit)
+    result.update(
+        water_u_m=u,
+        water_components=json.dumps(terms, separators=(",", ":")),
+    )
+    return terms
+
+
+def _weighted_group(rows, by_id, audit, key, spread):
+    """Resolve one exact time once, without pairwise averaging."""
+    def weight(row):
+        return by_id[row["water_source_id"]]["weight"]
+
+    independent = audit.get("weighting") in gs.AUTO
     # If one workbook supplies only elevations, the common measurement
     # is elevation. Never fabricate a relative level or assign an elevation-
     # only weight to a relative reading from another source.
     mixed = _REL in spread and any(r[_REL] is None for r in rows)
     combine = any(spread.values())
-    only_el = mixed and spread[_EL] > 0
+    only_el = mixed and (independent or spread[_EL] > 0)
 
     selected = {}
     for r in rows:
@@ -179,7 +245,10 @@ def _weighted_group(rows, by_id, audit, key):
         # ignore EL-only copies when weighting any relative readings.
         if mixed and not only_el and r[_REL] is None:
             continue
-        reading = (r[_EL], None if only_el else r[_REL])
+        # Independent devices may legitimately agree. Count the device,
+        # never a second copy of that device's own reading.
+        reading = (r["water_source_id"] if independent else
+                   (r[_EL], None if only_el else r[_REL]))
         old = selected.get(reading)
         if old is None or weight(r) > weight(old):
             selected[reading] = r
@@ -192,7 +261,7 @@ def _weighted_group(rows, by_id, audit, key):
         else:
             report["duplicates"] += 1
             audit["duplicate_rows"] += 1
-    if not combine:
+    if not combine and not (independent and len(kept) > 1):
         return kept[0]
 
     # Decimal products also work for very large/small finite weights.
@@ -222,6 +291,12 @@ def _weighted_group(rows, by_id, audit, key):
         ) for r in rows],
         water_level_el_m=result[_EL], upstream_level_m=result[_REL],
     ))
+    if independent:
+        terms = _components(result, kept, by_id, audit)
+        audit["weighted_observations"][-1].update(
+            water_u_m=result["water_u_m"],
+            water_components=terms,
+        )
     audit["weighted_count"] = index
     return result
 
@@ -247,15 +322,18 @@ def load(spec, zone, cancel=lambda: False):
         declarations=[[item[0], item[2]] for item in items],
     )
     overlaps = {}
-    if spec.weights:
+    weighted = bool(spec.mode or spec.weights)
+    if weighted:
         audit.update(
-            weighting="relative", tolerance_m=float(spec.tolerance_m),
+            weighting=spec.mode or "relative",
+            tolerance_m=float(spec.tolerance_m),
             weighted_count=0, weighted_observations=[],
         )
     unique = {}
     by_id = {}
     has_el = None
     lo = hi = None
+    series = {}
     for number, (name, original, _, weight, path) in enumerate(items, 1):
         if cancel():
             raise ValueError(_t("中断"))
@@ -265,7 +343,11 @@ def load(spec, zone, cancel=lambda: False):
         )
         sources.append(report)
         by_id[number] = report
-        if spec.weights:
+        if spec.mode == "instrument":
+            report["u_m"] = weight
+        elif spec.mode == "equal":
+            report["weight"] = 1.0
+        elif spec.weights:
             report["weight"] = weight
         try:
             rows = c.read_water_xlsx(path, tz, key, merging=True)
@@ -284,6 +366,9 @@ def load(spec, zone, cancel=lambda: False):
                 "Cannot mix elevations and relative-only levels.",
             ) + " " + name, audit)
         has_el = elevation
+        if spec.mode:
+            field = _EL if has_el else _REL
+            series[number] = {r["time_unix_ms"]: r[field] for r in rows}
         for row in rows:
             stamp = row["time_unix_ms"]
             rel = row["upstream_level_m"]
@@ -291,7 +376,7 @@ def load(spec, zone, cancel=lambda: False):
             row["water_source_id"] = number
             where = f"{name} #{row['source_excel_row']} {row[key]}"
             old = unique.get(stamp)
-            if spec.weights and old:
+            if weighted and old:
                 if stamp not in overlaps:
                     overlaps[stamp] = [old]
                     by_id[old["water_source_id"]]["accepted"] -= 1
@@ -328,17 +413,45 @@ def load(spec, zone, cancel=lambda: False):
                         "Inconsistent elevation minus gauge level. "
                         "Check the gauge zero. ",
                     ) + where, audit)
-    if spec.weights:
-        for stamp in sorted(overlaps):
+    if weighted:
+        # Check every workbook and tolerance *before* estimating noise.
+        stamps = sorted(overlaps)
+        spreads = {}
+        if spec.mode:
+            for stamp in stamps:
+                if cancel():
+                    raise ValueError(_t("中断"))
+                spreads[stamp] = _validate_group(
+                    overlaps[stamp], by_id, audit, key
+                )
+            try:
+                gs.calibrate(series, by_id, audit, field, cancel)
+            except ArithmeticError as exc:
+                raise Conflict(bi(
+                    "水位統計が計算範囲外です。単位を確認してください。",
+                    "Water statistics out of range. Check units.",
+                ), audit) from exc
+            except ValueError as exc:
+                raise Conflict(str(exc), audit) from exc
+        series.clear()
+        for stamp in stamps:
             if cancel():
                 raise ValueError(_t("中断"))
-            unique[stamp] = _weighted_group(
-                overlaps.pop(stamp), by_id, audit, key
-            )
+            rows = overlaps.pop(stamp)
+            spread = (spreads.pop(stamp) if spec.mode else
+                      _validate_group(rows, by_id, audit, key))
+            unique[stamp] = _weighted_group(rows, by_id, audit, key, spread)
         # The CSV field list comes from its first row. Weighted rows have
         # multiple parents, so use their audit reference instead of naming one.
-        for row in unique.values():
+        for index, row in enumerate(unique.values()):
             row.setdefault("water_merge_id", None)
+            if spec.mode in gs.AUTO and "water_u_m" not in row:
+                if index % 1024 == 0 and cancel():
+                    raise ValueError(_t("中断"))
+                _components(row, [row], by_id, audit)
+        if spec.mode in gs.AUTO:
+            values = [r["water_u_m"] for r in unique.values()]
+            audit["water_u_range_m"] = [min(values), max(values)]
     times = sorted(unique)
     if len(times) < 2:
         raise Conflict(bi(

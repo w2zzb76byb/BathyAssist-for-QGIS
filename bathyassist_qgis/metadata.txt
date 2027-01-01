@@ -2,7 +2,7 @@
 name=BathyAssist for QGIS
 description=Bathymetric change analysis and cross-sections for repeat sonar surveys
 about=Experimental research tool for water-level correction, supported riverbed change volumes and cross-sections. Japanese UI in Japanese QGIS and English elsewhere. English and Japanese documentation. Requires QGIS Python 3.10+ with NumPy, SciPy, Matplotlib, ContourPy (contours), GDAL/OGR and PROJ. Use WGS84 sonar CSV and supported water XLSX or validated corrected points. Verify the vertical datum and common support.
-version=0.22.0-dev2
+version=0.22.0-dev3
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 experimental=True
@@ -15,7 +15,8 @@ license=GPL-3.0-or-later
 category=Vector
 icon=icon.svg
 tags=bathymetry,sediment,river,sonar,cross-section
-changelog=0.22.0-dev2: Save surveys individually or merge raw CSV parts with provenance. Optional weighted water readings within an explicit tolerance.
+changelog=0.22.0-dev3: Optional inverse-variance weighting and gauge diagnostics. Carry measurement uncertainties to bed elevation and linked section and surface minLoD.
+    0.22.0-dev2: Save surveys individually or merge raw CSV parts with provenance. Optional weighted water readings within an explicit tolerance.
     0.22.0-dev1: Experimental test build. Merge matching water workbooks, audit duplicate observations and skip long gaps. Updated contact.
     0.21.0: Experimental update from 0.15.3. Save full reports or reduced section summaries locally, review time windows, use installed label fonts and report repeatability and detection limits.
     0.20.0: Optional minimum level of detection for sections and surfaces, threshold sensitivity, compact time input and clearer plots.

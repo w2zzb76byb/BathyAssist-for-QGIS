@@ -1,6 +1,10 @@
-# BathyAssist for QGIS 0.22.0-dev2
+# BathyAssist for QGIS 0.22.0-dev3
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
+
+## Linked uncertainty smoke test
+
+In 02 and 07 check strict matching, manual weights, equal weights and automatic weighting. For independent gauges with u of 1, 2 and 4 mm, expect relative weights of 16, 4 and 1. Reject excessive simultaneous spreads before averaging. Test estimated weights with at least 30 exact times across three instruments. Confirm failure on only two instruments, copied logs and invalid variances. Compare linked thresholds in 07, reopened 04 and 05, including repeat windows, missing depth u and shared observations. Check five sensitivity levels. Inspect the Japanese and English dialogs at normal and enlarged display settings.
 
 ## Local verification only
 

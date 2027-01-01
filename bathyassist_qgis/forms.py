@@ -993,7 +993,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev2")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev3")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -1160,6 +1160,7 @@ def process(plugin, mode, handoff=()):
                 datum.clear()
             auto_datum = ""
             multiple = None
+            depth_u.setEnabled(False)
             excel.setReadOnly(False)
             if text:
                 waterbox.setCurrentIndex(0)
@@ -1182,6 +1183,9 @@ def process(plugin, mode, handoff=()):
                 else:
                     excel.clear()
                 multiple = result
+                depth_u.setEnabled(bool(
+                    result and result.mode in ("instrument", "estimate")
+                ))
             dialog.deleteLater()
 
         edit_water.clicked.connect(select_many)
@@ -1192,6 +1196,17 @@ def process(plugin, mode, handoff=()):
         method = QComboBox()
         method.addItems([_t("線形補間"), _t("直前観測値")])
         form.addRow(_t("水位補正"), method)
+        depth_u = field(bi("測深の標準不確かさ u (m)", "Depth u (m)"))
+        depth_u.setObjectName("depthUncertainty")
+        depth_u.setEnabled(False)
+        depth_u.setPlaceholderText(bi(
+            "水位の自動重み付け時のみ。空欄は未評価",
+            "Automatic weighting only. Blank = unknown",
+        ))
+        depth_u.setToolTip(bi(
+            "補正後の測深値に共通の標準不確かさ。水位の成分は含めません。",
+            "Common standard uncertainty of adjusted depth. Exclude water.",
+        ))
         if not area:
             form.addRow(
                 QLabel(
@@ -1552,12 +1567,24 @@ def process(plugin, mode, handoff=()):
                     raise ValueError(
                         _t("水位表の登録時差と入力時差が異なります。")
                     )
+            if depth_u.isEnabled() and depth_u.text().strip():
+                u = num(depth_u)
+                if u < 0:
+                    raise ValueError(bi(
+                        "測深 u は0以上です。",
+                        "Depth uncertainty must be nonnegative.",
+                    ))
+                o["depth_u_m"] = u
+                note.append(bi(
+                    "全調査共通の測深 u（独立） ", "Independent depth u "
+                ) + f"{u:g} m")
             kw.update(correction=o, water=xl)
             if xl:
                 if multiple and wm.check(xl) != base:
                     raise ValueError(_t("高さ基準名が一致しません。"))
                 try:
-                    wi = w.water_info(xl, tz)
+                    merged = wm.load(xl, tz) if multiple else None
+                    wi = w.water_info(merged or xl, tz)
                 except wm.Conflict as exc:
                     water_ui.show_conflict(d, exc)
                     return
@@ -1584,14 +1611,30 @@ def process(plugin, mode, handoff=()):
             note.append(survey_ui.shared(len(groups), bool(wi)))
         if len(groups) != len(paths):
             kw["survey_groups"] = tuple(map(len, groups))
+        previews = [None] * len(groups)
+        linked = area and not single and detection.linked()
+        if linked and raw:
+            from .bed_limit import Preview
+
+            if not merged:
+                raise minlod.LimitError(bi(
+                    "水位Excelの「複数…」で自動重み付けを指定してください。",
+                    "Select automatic weighting in Multiple workbooks.",
+                ))
+            previews = [
+                Preview(merged, "previous" if method.currentIndex()
+                        else "linear", o.get("depth_u_m"))
+                for _ in groups
+            ]
         with w.policy.scope(policies[0]):
             stats = [
                 w.describe(
-                    group[0], raw, tz, clockval, wi, raw and sound.isChecked()
+                    group[0], raw, tz, clockval, wi, raw and sound.isChecked(),
+                    collector,
                 ) if len(group) == 1 else w.describe_group(
-                    group, tz, clockval, wi, sound.isChecked()
+                    group, tz, clockval, wi, sound.isChecked(), collector,
                 )
-                for group in groups
+                for group, collector in zip(groups, previews)
             ]
         if wi and "sources" in wi:
             note.append(water_ui.summary(wi))
@@ -1666,7 +1709,14 @@ def process(plugin, mode, handoff=()):
             ):
                 raise ValueError(_t("参照水面が不明または不一致です。"))
             if not single:
-                spec = detection.value()
+                if linked:
+                    from .bed_limit import pair as linked_pair
+
+                    budgets = ([p.budget for p in previews]
+                               if raw else linked_pair(paths))
+                    spec = detection.from_inputs(budgets)
+                else:
+                    spec = detection.value()
                 if spec:
                     kw["lod_spec"] = spec
                     note.append(caption(spec))

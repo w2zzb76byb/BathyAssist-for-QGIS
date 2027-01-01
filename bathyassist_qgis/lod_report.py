@@ -42,6 +42,10 @@ def frame(title, subtitle, spec, rows, surface=False):
             f"     ρ {spec['rho']:.4g}     k {spec['k']:.5g}"
             f"     uΔ {spec['u_delta_m'] * 1000:.5g} mm"
         )
+    if spec.get("water_link"):
+        text += bi("    水位連携・上限", "    Input bound")
+        if any(spec["water_link"]["water_only"]):
+            text += bi("（水位のみあり）", " (water only*)")
     fig.text(
         0.06, 0.835, f"±{t:.6g} mm", fontsize=16, color=TEAL, weight="bold"
     )

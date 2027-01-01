@@ -18,7 +18,7 @@ from .engine import policy
 from . import analysis as a, water_merge as wm, survey_merge as sm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.22.0-dev2"
+VERSION = "0.22.0-dev3"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -101,14 +101,15 @@ def water_info(path, zone):
     )
 
 
-def describe_group(paths, zone, clock=0, water=None, sound=False):
+def describe_group(paths, zone, clock=0, water=None, sound=False,
+                   collector=None):
     """Run the actual merge for preview, without retaining data on cancel."""
     with tempfile.TemporaryDirectory() as tmp:
         group = sm.prepare(
             sm.Group(tuple(paths)), Path(tmp) / "survey.csv", zone,
             clock, sound,
         )
-        info = describe(group.path, True, zone, clock, water, sound)
+        info = describe(group.path, True, zone, clock, water, sound, collector)
         for key in ("source_count", "duplicate_rows", "segment_count",
                     "source_hashes"):
             info[key] = group.audit[key]
@@ -153,12 +154,14 @@ def _group_raw(paths, hashes, sizes, stage, opts, cancel):
 
 
 def describe(
-    path, raw=False, zone="+09:00", clock=0, water=None, sound=False
+    path, raw=False, zone="+09:00", clock=0, water=None, sound=False,
+    collector=None,
 ):
-    return _describe(path, raw, zone, clock, water, sound)[0]
+    return _describe(path, raw, zone, clock, water, sound, collector)[0]
 
 
-def _describe(path, raw, zone, clock=0, water=None, sound=False):
+def _describe(path, raw, zone, clock=0, water=None, sound=False,
+              collector=None):
     """Return the public summary and, for ingest only, the same raw records."""
     tz = c.parse_timezone(zone)[0]
     items = None
@@ -237,6 +240,8 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False):
             ):
                 outside += 1
             usable += int(gps and valid)
+            if collector and gps and valid:
+                collector.sample(times[-1])
         else:
             inside = r["water_coverage"] == "in_range"
             outside += int(not inside)

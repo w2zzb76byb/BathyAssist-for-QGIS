@@ -1,5 +1,11 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev3 · Experimental
+
+- 自動重み付けを追加。各水位計の標準不確かさを指定するか、独立した3台以上の同時観測からランダム誤差を推定します。等重み、偏り・外れ値候補の診断も追加しました。
+- 補正測点に水位成分と任意の測深 u を記録。04・05・07で共通水位を考慮した一律の検出限界に連携できます。適用は任意、従来の完全一致と手動設定を維持します。
+- Weight independent gauges by supplied or estimated uncertainty. Screen for offsets and unusual differences. Preserve individual contributions through time alignment and provide an optional uniform input bound for surface and section detection limits.
+
 ## 0.22.0-dev2 · Experimental
 
 - 02で測深CSVを個別保存、または1調査に統合。07は比較元と比較先で個別に統合。重複の採否と原本行を記録し、軌跡をファイル境界で分割。
