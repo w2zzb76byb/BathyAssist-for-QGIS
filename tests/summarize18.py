@@ -72,7 +72,7 @@ def compare(output, archive, dest):
             )
         old = json.loads(z.read(names["analysis.json"]))
         new = json.loads((output / "analysis.json").read_bytes())
-        assert old["version"] == "0.18.0" and new["version"] == "0.21.0"
+        assert old["version"] == "0.18.0" and new["version"] == "0.22.0-dev1"
         for a, b in zip(old["sections"], new["sections"], strict=True):
             for field in (
                 "reference_length_m",
@@ -102,7 +102,7 @@ def summarize(root, dest, ref=None):
     for case in ARMS:
         (path,) = (root / case).glob("sections_*/analysis.json")
         data = json.loads(path.read_bytes())
-        assert data["version"] == "0.21.0"
+        assert data["version"] == "0.22.0-dev1"
         ctx = data["context"]
         assert (
             ctx["stage"] == "confirmed"

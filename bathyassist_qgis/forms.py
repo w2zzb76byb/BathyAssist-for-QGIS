@@ -969,7 +969,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.21.0")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev1")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -987,12 +987,14 @@ def process(plugin, mode, handoff=()):
         target.addRow(label, item)
         return item
 
-    def file(label, ext="csv", value=""):
+    def file(label, ext="csv", value="", extra=None):
         row = QHBoxLayout()
         item = QLineEdit(value)
         row.addWidget(item)
         button = QPushButton(_t("選択…"))
         row.addWidget(button)
+        if extra:
+            row.addWidget(extra)
 
         def choose():
             p = (
@@ -1106,10 +1108,47 @@ def process(plugin, mode, handoff=()):
     if raw:
         waterbox = combo("water")
         form.addRow(_t("水位観測表"), waterbox)
-        excel = file(_t("または水位Excel"), "xlsx")
-        excel.textChanged.connect(
-            lambda t: waterbox.setCurrentIndex(0) if t else None
-        )
+        from . import water_ui, water_merge as wm
+
+        multiple = None
+        auto_datum = ""
+        edit_water = QPushButton(bi("複数…", "Multiple…"))
+        edit_water.setObjectName("waterMultiple")
+        excel = file(_t("または水位Excel"), "xlsx", extra=edit_water)
+        excel.setObjectName("waterFile")
+
+        def select_one(text):
+            nonlocal multiple, auto_datum
+            if auto_datum and datum.text() == auto_datum:
+                datum.clear()
+            auto_datum = ""
+            multiple = None
+            excel.setReadOnly(False)
+            if text:
+                waterbox.setCurrentIndex(0)
+
+        def select_many():
+            nonlocal multiple, auto_datum
+            dialog = water_ui.Editor(
+                d, multiple, datum.text().strip(), excel.text().strip()
+            )
+            if dialog.exec():
+                result = dialog.result_set
+                if result:
+                    waterbox.setCurrentIndex(0)
+                    excel.setText(water_ui.label(result))
+                    excel.setReadOnly(True)
+                    if (not datum.text().strip()
+                            or datum.text() == auto_datum):
+                        auto_datum = wm.check(result)
+                        datum.setText(auto_datum)
+                else:
+                    excel.clear()
+                multiple = result
+            dialog.deleteLater()
+
+        edit_water.clicked.connect(select_many)
+        excel.textChanged.connect(select_one)
         waterbox.currentIndexChanged.connect(
             lambda n: excel.clear() if n else None
         )
@@ -1142,6 +1181,7 @@ def process(plugin, mode, handoff=()):
         if single
         else _t("共通の高さ基準名")
     )
+    datum.setObjectName("waterDatum")
     evidence = field(_t("確認根拠（空欄は暫定）"))
     group = QgsCollapsibleGroupBox(_t("詳細設定"))
     detail = QFormLayout(group)
@@ -1455,7 +1495,7 @@ def process(plugin, mode, handoff=()):
             )
             if not 0 <= o["salinity"] <= 45 or o["speed"] <= 0:
                 raise ValueError(_t("塩分0～45、基準音速は正値です。"))
-            xl = excel.text()
+            xl = multiple or excel.text()
             if selected(waterbox):
                 xl, m = L.original(selected(waterbox))
                 parents.append(m["run_id"])
@@ -1465,13 +1505,19 @@ def process(plugin, mode, handoff=()):
                     )
             kw.update(correction=o, water=xl)
             if xl:
-                wi = w.water_info(xl, tz)
+                if multiple and wm.check(xl) != base:
+                    raise ValueError(_t("高さ基準名が一致しません。"))
+                try:
+                    wi = w.water_info(xl, tz)
+                except wm.Conflict as exc:
+                    water_ui.show_conflict(d, exc)
+                    return
                 note.append(
                     _t(
                         "{0}\u3000{1}\u3000{2}件\u3000標高{3}\n{4}\u3000間隔"
                         " {5} ～ {6} 秒（長い空白に注意）"
                     ).format(
-                        Path(xl).name,
+                        water_ui.label(xl) if multiple else Path(xl).name,
                         method.currentText(),
                         wi["rows"],
                         _t("あり") if wi["elevation"] else _t("なし"),
@@ -1491,7 +1537,17 @@ def process(plugin, mode, handoff=()):
                 )
                 for p in paths
             ]
-        if wi:
+        if wi and "sources" in wi:
+            note.append(water_ui.summary(wi))
+            for name, stat in zip(names, stats):
+                if stat["outside"] + stat["gap_rows"] == stat["total"]:
+                    raise ValueError(name + " — " + bi(
+                        "全測点が水位の観測範囲外または空白内です。"
+                        "時差・観測時刻・最大間隔と対象ファイルを確認してください。",
+                        "All soundings fall outside the water record or "
+                        "in gaps. Check offset, times, interval and files.",
+                    ))
+        elif wi:
             note.append(
                 _t("代表間隔｜{0} 分\u3000中央値の1.5倍超 {1} 区間").format(
                     format(wi["typical"] / 60, "g"), len(wi["gaps"])

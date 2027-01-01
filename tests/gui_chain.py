@@ -35,7 +35,7 @@ def chain(root):
     )
 
     def enter(d):
-        if "0.21.0" not in d.windowTitle():
+        if "0.22.0-dev1" not in d.windowTitle():
             return 1
         combos = d.findChildren(QComboBox)
         if not plugin.points:

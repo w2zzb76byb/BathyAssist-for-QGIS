@@ -36,6 +36,11 @@ def correct(
     speed=1500,
 ):
     from .engine import correction16, correction19
+    from .water_merge import Merged, WaterSet, load
+
+    if isinstance(water, WaterSet):
+        water = load(water, zone)
+    merged = isinstance(water, Merged)
 
     args = [
         "--raw",
@@ -52,14 +57,19 @@ def correct(
         "--nominal-sound-speed",
         str(speed),
     ]
-    if water:
+    if water and not merged:
         args += ["--water", str(water)]
     if sound:
         args += ["--sound-speed-correction"]
     if version == 2:
         args += ["--water-method", "previous"]
     try:
-        (correction19 if version else correction16).main(args)
+        if merged:
+            if version not in (1, 2):
+                raise ValueError("Multi-file water requires 3.1.19")
+            correction19.main(args, merged=water)
+        else:
+            (correction19 if version else correction16).main(args)
     except SystemExit as error:
         raise ValueError(
             _t("補正設定・時差・観測ファイルを確認してください。")
@@ -471,7 +481,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.21.0",
+        plugin_version="0.22.0-dev1",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",

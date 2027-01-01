@@ -1,10 +1,16 @@
 # BathyAssist for QGIS
 
+**Experimental 0.22.0-dev1**　Local test build. No DOI assigned. 開発版・未公開。
+
+Contact　ryuna.abe.dev@gmail.com
+
+[複数の水位表を使う](bathyassist_qgis/README_JA.md) · [Merge water workbooks](bathyassist_qgis/README_EN.md)
+
 「BathyAssist について」から「使い方」と「不具合報告・改善要望」を開けます。「環境情報をコピー」はOS名とソフトの版だけをコピーします。投稿は自動で行いません。公開されるGitHub Issuesには実測データ、位置、個人情報を載せないでください。
 
 Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
 
-**0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) ·　[日本語の操作ガイド](bathyassist_qgis/README_JA.md) · [English user guide](bathyassist_qgis/README_EN.md) · [Changelog](CHANGELOG.md) · [Release checks / 更新と検証](RELEASE.md)
+**0.22.0-dev1 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·　[日本語の操作ガイド](bathyassist_qgis/README_JA.md) · [English user guide](bathyassist_qgis/README_EN.md) · [Changelog](CHANGELOG.md) · [Release checks / 更新と検証](RELEASE.md)
 
 横断面の集計版ZIPは、位置・日時・測線名を除いた比較表と条件を作ります。通常保存を維持し、ZIP作成は初期状態でオフです。反復比較では片方のコロンだけを入力しても時刻を認識します。
 
@@ -80,11 +86,11 @@ Choose **05 → Survey plan demo** to compare spacing, length and sampling half-
 
 [![DOI for all versions · 10.5281/zenodo.25487360](https://zenodo.org/badge/DOI/10.5281/zenodo.25487360.svg)](https://doi.org/10.5281/zenodo.25487360)
 
-**0.21.0**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
+**0.22.0-dev1**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) · — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.22.0-dev1 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) · — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
 > **0.15.3、0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
@@ -133,16 +139,16 @@ Add a georeferenced raster to QGIS. Select “Also save with basemap” on the f
 Standard files are saved first. Additional PNG and PDF copies ending in _basemap use the same centre across all four panels, with the width and height of the view enlarged by 20% for context. Results and analysis extent stay unchanged. Choose a version from the notification. Check the credit and coverage in the exported files.
 
 
-**0.21.0 · Experimental**　[Version DOI / この版のDOI](https://doi.org/10.5281/zenodo.25707278) ·
+**0.22.0-dev1 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·
 
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
 
 **GPL-3.0-or-later** · [Source](https://github.com/w2zzb76byb/BathyAssist-for-QGIS) · [Issues](https://github.com/w2zzb76byb/BathyAssist-for-QGIS/issues)
 
-### Citation / 引用
+### Citation example for 0.21.0 / 旧版の引用例
 
-Ryuna Abe ([ORCID](https://orcid.org/0009-0009-9637-5096)). *BathyAssist for QGIS*, version 0.21.0 [software]. Experimental. [https://doi.org/10.5281/zenodo.25707278](https://doi.org/10.5281/zenodo.25707278) · [Citation metadata](CITATION.cff).
+Ryuna Abe ([ORCID](https://orcid.org/0009-0009-9637-5096)). *BathyAssist for QGIS*, version 0.21.0 [software]. Experimental. [https://doi.org/10.5281/zenodo.25707278](https://doi.org/10.5281/zenodo.25707278).
 
 The badge links to [all versions](https://doi.org/10.5281/zenodo.25487360). Please cite the version used in your analysis. Record the input data, vertical datum, interpolation settings and analysis domain separately.
 
@@ -164,7 +170,7 @@ In 05, corrected profile heights marked for review or lacking quality clearance 
 
 ## Try the example / 人工デモ
 
-1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.21.0.zip**. Keep earlier projects and run folders intact. Restart QGIS.
+1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.22.0-dev1.zip**. Keep earlier projects and run folders intact. Restart QGIS.
 2. Choose **BathyAssist → Synthetic demo** and a writable folder. Inspect the raster and the shared area. The bundled example contains simulated observations.
 3. Choose **06 Create outputs → Four-panel map, PNG and PDF**. Select the change layer. Check the legend and both saved figures.
 
@@ -174,9 +180,9 @@ The QGIS application language selects the interface and new figures. BathyAssist
 
 ## XLSX safety / 水位表の読み込み
 
-Use the 0.21.0 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
+Use the 0.22.0-dev1 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
 
-水位表の読み込みには0.21.0を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
+水位表の読み込みには0.22.0-dev1を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
 
 ## Interpretation / 読み方
 
@@ -213,7 +219,7 @@ Use only synthetic data in issue reports. Include the version, reproducible step
 
 不具合報告は人工データの再現手順と環境情報を中心にしてください。実測データ・位置・画面写真・パス・詳細ログ・確認者情報は公開しないでください。個別対応や保守期間の保証はありません。
 
-### Survey times in 0.21.0
+### Survey times in 0.22.0-dev1
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### 地点ごとに作図する
@@ -226,7 +232,7 @@ Same-day surveys automatically show local time ranges in layer names and figures
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### 0.21.0 の操作
+### 0.22.0-dev1 の操作
 
 - 01「列を選んで取り込む」で、Excelの日付と時刻が同じ列にある場合は「日付列」を空欄にし「時刻または日時」にその列を指定します。日付列と同じ列を指定しても構いません。シート、開始・終了行、先頭と末尾の日時、単位を確認してください。時刻だけの場合は開始日が必要です。1904日付システムは対象外です。
 - 列見出しに EL.m や水面標高がある場合、ELとして使う設定を提案します。実際の水面標高ならチェックし、水面標高の別列は「—」にします。ELはミリ秒単位、相対水位は秒単位です。日時一体型の相対水位では秒境界から1ミリ秒以内のずれを丸め、より大きい端数は停止します。高さ基準の根拠は別途確認します。
@@ -234,7 +240,7 @@ Column hints show common integer parts from up to 4096 rows, skipping zero, miss
 - 面比較ではメッセージバーに工程、進捗、経過時間を表示します。割合は工程ごとの目安で、残り時間の予測ではありません。格子保存後の索引作成中は中断の反映が遅れる場合があります。
 - 05の暫定比較では両日を表示して「堆積・侵食（参考表示）」を選択できます。色面は共通の連続支持区間の高低差です。高さ基準の差も色に反映されるため、堆積・侵食の確定や断面積算定には使えません。
 
-### Working with 0.21.0
+### Working with 0.22.0-dev1
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
 - In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.

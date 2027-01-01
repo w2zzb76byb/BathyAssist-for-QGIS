@@ -15,10 +15,10 @@ from dataclasses import replace
 import numpy as np
 from osgeo import ogr, osr
 from .engine import policy
-from . import analysis as a
+from . import analysis as a, water_merge as wm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.21.0"
+VERSION = "0.22.0-dev1"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -74,6 +74,16 @@ def dates(times, tz):
 
 def water_info(path, zone):
     tz, _, col = c.parse_timezone(zone)
+    if isinstance(path, wm.WaterSet):
+        path = wm.load(path, zone)
+    if isinstance(path, wm.Merged):
+        t = [r["time_unix_ms"] for r in path.observations]
+        steps = np.diff(t) / 1000
+        return dict(
+            **path.audit, **dates(t, tz), bounds=[t[0], t[-1]],
+            typical=float(np.median(steps)),
+            intervals_s=sorted(set(steps.tolist())),
+        )
     w = c.read_water_xlsx(Path(path), tz=tz, time_col=col)
     t = [r["time_unix_ms"] for r in w]
     intervals = np.diff(t) / 1000
@@ -453,7 +463,14 @@ def run(
     hashes = [sha(p) for p in paths]
     if len(set(hashes)) != len(paths):
         raise ValueError(_t("同一データです。"))
-    if expected and hashes + ([sha(water)] if water else []) != expected:
+    multi = isinstance(water, wm.WaterSet)
+    if multi:
+        if mode not in ("correct", "batch"):
+            raise ValueError(_t("入力変更を検出"))
+        if wm.check(water) != kw.get("datum", "").strip():
+            raise ValueError(_t("高さ基準名が一致しません。"))
+    confirmed = hashes + ([wm.digest(water, zone, cancel)] if water else [])
+    if expected and confirmed != expected:
         raise ValueError(
             _t("確認後に入力が変わりました。再確認してください。")
         )
@@ -506,8 +523,13 @@ def run(
                     else "time-only"
                 ),
             )
-            m["water"] = water_info(water, zone) if water else None
-            files = a.correct(paths, water, stage / "correction", **opts)
+            series = wm.load(water, zone, cancel) if multi else water
+            m["water"] = water_info(series, zone) if series else None
+            if series and m["water"]["sha256"] != confirmed[-1]:
+                raise ValueError(_t("入力変更を検出"))
+            if multi:
+                a.save(stage / "water_merge.json", m["water"])
+            files = a.correct(paths, series, stage / "correction", **opts)
         else:
             files = paths
         if cancel():
@@ -573,7 +595,7 @@ def run(
                         m["sections"] = "area/" + new.name
         progress(sf.Step(bi("保存内容の確認", "Verifying output"), 98))
         if hashes != [sha(p) for p in paths] or (
-            water and m["water"]["sha256"] != sha(water)
+            water and confirmed[-1] != wm.digest(water, zone, cancel)
         ):
             raise ValueError(_t("入力変更を検出"))
         dest = root / f"BathyAssist_{tag}_{runid}"

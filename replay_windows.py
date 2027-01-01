@@ -1,4 +1,4 @@
-"""Recompute both Windows v0.20.0 exports against the actual v0.21.0 ZIP.
+"""Recompute both Windows v0.20.0 exports against the actual v0.22.0-dev1 ZIP.
 
 QGIS Python: replay_windows.py WINDOWS_DIR V0200_RECOVERY_DIR OUT
 Use the original two synthetic exports. Default comparison is strict.
@@ -20,7 +20,7 @@ import zipfile
 from preflight import inspect_zip
 
 source = Path(__file__).resolve().parent
-pack = source / "BathyAssist_for_QGIS_v0.21.0.zip"
+pack = source / "BathyAssist_for_QGIS_v0.22.0-dev1.zip"
 windows, recovery, out = [Path(v).resolve() for v in sys.argv[1:4]]
 options = argparse.ArgumentParser()
 mode = options.add_mutually_exclusive_group()
@@ -157,7 +157,7 @@ def test_zip(f):
         dest = pr.export(project, out, receipt=receipt)
         assert set(originals) == set(receipt["names"])
         current = json.loads((dest / "analysis.json").read_bytes())
-        assert current["version"] == "0.21.0"
+        assert current["version"] == "0.22.0-dev1"
         details = dict(
             case=spec["mode"],
             sha256=hashlib.sha256(pack.read_bytes()).hexdigest(),

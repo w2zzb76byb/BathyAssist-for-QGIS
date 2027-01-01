@@ -25,7 +25,7 @@ check(
     and m.getboolean("experimental"),
     "metadata",
 )
-check(m["version"] == "0.21.0", "review new version and update tests")
+check(m["version"] == "0.22.0-dev1", "review new version and update tests")
 for f in [
     Path("README.md"),
     p / "README_EN.md",
@@ -102,7 +102,7 @@ for f in sorted(Path(".").rglob("*")):
     if ".git" in f.parts or "__pycache__" in f.parts:
         continue
     check(not f.is_symlink(), f)
-    if not f.is_file() or f.name == "BathyAssist_for_QGIS_v0.21.0.zip":
+    if not f.is_file() or f.name == "BathyAssist_for_QGIS_v0.22.0-dev1.zip":
         continue
     check(
         f.suffix in (".py", ".txt", ".md", ".svg", ".csv", ".json")
@@ -146,10 +146,10 @@ check(
     },
     "unreviewed plugin files",
 )
-out = Path("BathyAssist_for_QGIS_v0.21.0.zip")
+out = Path("BathyAssist_for_QGIS_v0.22.0-dev1.zip")
 with zipfile.ZipFile(out, "w") as z:
     for f in files:
-        i = zipfile.ZipInfo(f.as_posix(), (2026, 12, 27, 0, 0, 0))
+        i = zipfile.ZipInfo(f.as_posix(), (2027, 1, 2, 0, 0, 0))
         i.create_system = 3
         i.external_attr = 0o100644 << 16
         z.writestr(i, f.read_bytes(), compress_type=8, compresslevel=9)

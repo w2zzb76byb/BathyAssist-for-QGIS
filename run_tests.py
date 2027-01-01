@@ -11,7 +11,7 @@ import zipfile
 import hashlib
 from qa_cases import CASES
 
-archive = Path("BathyAssist_for_QGIS_v0.21.0.zip").resolve()
+archive = Path("BathyAssist_for_QGIS_v0.22.0-dev1.zip").resolve()
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["PYTHONNOUSERSITE"] = "1"
 with tempfile.TemporaryDirectory() as tmp:

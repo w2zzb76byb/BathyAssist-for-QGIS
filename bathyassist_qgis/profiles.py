@@ -468,7 +468,7 @@ def export(project, folder, ids=None, *, receipt=None):
             return out / name
 
         audit = dict(
-            version="0.21.0",
+            version="0.22.0-dev1",
             context=project.context,
             origin=project.origin,
             outer=project.outer,

@@ -439,6 +439,7 @@ def _read_combined_datetime_water(
     tz: dt.timezone,
     time_col: str,
     integer_datetime_rows: set[int] | None = None,
+    merging=False,
 ) -> list[dict]:
     """企業形式（C列=日時1セル、D列=標高EL.m）を読み込む。
 
@@ -615,7 +616,9 @@ def _read_combined_datetime_water(
         })
     output.sort(key=lambda r: r["time_unix_ms"])
     times = [r["time_unix_ms"] for r in output]
-    if len(times) < 2 or any(b <= a for a, b in zip(times, times[1:])):
+    if not merging and (
+        len(times) < 2 or any(b <= a for a, b in zip(times, times[1:]))
+    ):
         raise ValueError(
             _t(
                 "水位データの時刻は少なくとも2点必要で、重複は使用できません"
@@ -675,7 +678,7 @@ def read_water_xlsx(
     path: Path,
     tz: dt.timezone = dt.timezone(dt.timedelta(hours=9)),
     time_col: str = "time_jst",
-    *, preview_sheet=None,
+    *, preview_sheet=None, merging=False,
 ) -> list[dict]:
     """全観測行を検査した後にモードを決定。標準形式・企業形式・ISO日付セルに対応。"""
     with zipfile.ZipFile(path) as z:
@@ -882,7 +885,7 @@ def read_water_xlsx(
         return [s.get("name") for s in sheets], cells
     if _detect_water_sheet_mode(cells, datetime_style_rows) == "combined":
         return _read_combined_datetime_water(
-            cells, tz, time_col, datetime_style_rows
+            cells, tz, time_col, datetime_style_rows, merging
         )
 
     # B=時刻(0以上1未満)、C=水位の組を全行から探し、ヘッダー行数を自動判定する。
@@ -1158,9 +1161,16 @@ def read_water_xlsx(
             else _number(el_value, row, _t("標高D列"))
         )
         try:
-            naive = EXCEL_EPOCH + dt.timedelta(
-                seconds=round((date_serial + time_serial) * 86400)
-            )
+            if merging:
+                # Preserve sub-second distinctions across sheet layouts.
+                naive = EXCEL_EPOCH + dt.timedelta(
+                    days=date_serial,
+                    milliseconds=round(time_serial * 86400000),
+                )
+            else:
+                naive = EXCEL_EPOCH + dt.timedelta(
+                    seconds=round((date_serial + time_serial) * 86400)
+                )
         except (OverflowError, ValueError) as exc:
             raise ValueError(
                 _t(
@@ -1218,7 +1228,9 @@ def read_water_xlsx(
                 )
     output.sort(key=lambda r: r["time_unix_ms"])
     times = [r["time_unix_ms"] for r in output]
-    if len(times) < 2 or any(b <= a for a, b in zip(times, times[1:])):
+    if not merging and (
+        len(times) < 2 or any(b <= a for a, b in zip(times, times[1:]))
+    ):
         raise ValueError(
             _t("水位時刻は少なくとも2点必要で、重複は使用できません")
         )
@@ -1226,7 +1238,8 @@ def read_water_xlsx(
 
 
 def interpolate(
-    t: int, times: list[int], levels: list[float], method="linear"
+    t: int, times: list[int], levels: list[float], method="linear",
+    blocked=(),
 ):
     """範囲外を外挿しない。観測区間の両端を含む。"""
     if t < times[0] or t > times[-1]:
@@ -1234,6 +1247,8 @@ def interpolate(
     if t == times[-1]:
         return levels[-1], len(times) - 2
     j = min(bisect.bisect_right(times, t) - 1, len(times) - 2)
+    if j in blocked and t != times[j]:
+        return None, None
     if method == "previous":
         return levels[j], j
     weight = (t - times[j]) / (times[j + 1] - times[j])
@@ -1942,9 +1957,13 @@ def _process_single_dataset(
             depth_acoustic = depth if valid_depth else None
 
         if has_water:
-            h, j = interpolate(t, times, levels, args.water_method)
+            h, j = interpolate(
+                t, times, levels, args.water_method, args.blocked
+            )
             corr = None if h is None else ref - h
             coverage = "in_range" if h is not None else "outside_range"
+            if h is None and times[0] < t < times[-1]:
+                coverage = "gap"
         else:
             h, j, corr = None, None, None
             coverage = "no_water_data"
@@ -2192,7 +2211,7 @@ def _process_single_dataset(
             for a, b in zip(allrows, allrows[1:])
         ),
         outside_water_range=sum(
-            r["water_coverage"] != "in_range" for r in allrows
+            r["water_coverage"] == "outside_range" for r in allrows
         ),
         raw_start_local=min(r[time_col] for r in allrows),
         raw_end_local=max(r[time_col] for r in allrows),
@@ -2224,7 +2243,10 @@ def _process_single_dataset(
         ],
         max_interval_s=max((b - a) / 1000 for a, b in zip(times, times[1:])),
         raw_sha256=hashlib.sha256(raw_path.read_bytes()).hexdigest(),
-        water_sha256=hashlib.sha256(args.water.read_bytes()).hexdigest(),
+        water_sha256=(
+            args.water_audit["sha256"] if args.water_audit
+            else hashlib.sha256(args.water.read_bytes()).hexdigest()
+        ),
         spatial_assumption=(
             "水位変動が観測点と測深域で同じ。"
             "bed_el_m_provisionalは水面標高も同じと仮定。"
@@ -2238,6 +2260,14 @@ def _process_single_dataset(
         + "; no extrapolation",
         duplicate_policy="元行と重複を保持。unique_xy_medianのみ座標ごとの中央値。",
     )
+    if args.water_audit:
+        summary["water_gap_rows"] = sum(
+            r["water_coverage"] == "gap" for r in allrows
+        )
+        summary["water_max_interval_ms"] = (
+            args.water_audit["max_interval_ms"]
+        )
+        summary["interpolation"] += "; open gaps excluded"
     if not has_elevation:
         summary["spatial_assumption"] = "水位変動が観測点と測深域で同じと仮定。標高がないため河床標高は算出しない。"
     summary.update(
@@ -2337,7 +2367,7 @@ def _write_single_dataset_outputs(
     )
 
 
-def main(argv=None):
+def main(argv=None, *, merged=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--raw",
@@ -2461,7 +2491,13 @@ def main(argv=None):
         )
 
     tz, tz_label, time_col = parse_timezone(args.timezone)
-    has_water = args.water is not None
+    if merged is not None and (
+        args.water is not None or merged.audit["zone"] != args.timezone
+    ):
+        raise ValueError(_t("入力変更を検出"))
+    has_water = args.water is not None or merged is not None
+    args.blocked = merged.blocked if merged else frozenset()
+    args.water_audit = merged.audit if merged else None
     include_header = not args.no_annotated_header
     if not has_water:
         if args.depth_offset != 0.0:
@@ -2493,7 +2529,10 @@ def main(argv=None):
 
     if has_water:
         try:
-            water = read_water_xlsx(args.water, tz=tz, time_col=time_col)
+            water = (
+                merged.observations if merged else
+                read_water_xlsx(args.water, tz=tz, time_col=time_col)
+            )
         except (zipfile.BadZipFile, KeyError) as exc:
             raise ValueError(
                 _t(
@@ -2507,10 +2546,11 @@ def main(argv=None):
             "water_level_el_m" if has_elevation else "upstream_level_m"
         )
         levels = [r[water_level_key] for r in water]
-        if has_elevation and water[0]["upstream_level_m"] is not None:
-            site_datum_el_m = (
-                water[0]["water_level_el_m"] - water[0]["upstream_level_m"]
-            )
+        if has_elevation:
+            site_datum_el_m = next((
+                r["water_level_el_m"] - r["upstream_level_m"]
+                for r in water if r["upstream_level_m"] is not None
+            ), None)
 
     if not math.isfinite(args.clock_offset_seconds * 1000):
         p.error(_t("時刻補正が扱える範囲を超えています"))
@@ -2523,7 +2563,9 @@ def main(argv=None):
         )
 
     input_paths = [r.resolve() for r in raw_paths]
-    if has_water:
+    if merged:
+        input_paths.extend(path.resolve() for path in merged.paths)
+    elif has_water:
         input_paths.append(args.water.resolve())
     if any(
         os.path.normcase(str((args.out / name).resolve()))
@@ -2558,6 +2600,11 @@ def main(argv=None):
     survey_ms = None
     observation_times = []
     if has_water:
+        def supported(t):
+            return interpolate(
+                t, times, levels, args.water_method, args.blocked
+            )[0] is not None
+
         if args.reference is not None:
             ref = args.reference
             ref_source = "manual"
@@ -2575,14 +2622,14 @@ def main(argv=None):
                         r[6]
                         for *_, group in loaded_raws
                         for r in group
-                        if r[3] > 0 and times[0] <= r[6] <= times[-1]
+                        if r[3] > 0 and supported(r[6])
                     ),
                     default=times[0],
                 )
             )  # parsed[6] は既に時刻補正済み
             survey_ms = earliest_ms
             h_first, _ = interpolate(
-                earliest_ms, times, levels, args.water_method
+                earliest_ms, times, levels, args.water_method, args.blocked
             )
             if h_first is None:
                 # 最初の有効測点が観測範囲外なら、範囲内に入った最初の測点時刻を採用する。
@@ -2592,12 +2639,13 @@ def main(argv=None):
                     for item in parsed
                     if _is_valid_xy(item[1], item[2])
                     and item[3] > 0
-                    and times[0] <= item[6] <= times[-1]
+                    and supported(item[6])
                 )
                 if aligned_candidates:
                     survey_ms = aligned_candidates[0]
                     h_first, _ = interpolate(
-                        survey_ms, times, levels, args.water_method
+                        survey_ms, times, levels, args.water_method,
+                        args.blocked,
                     )
             if h_first is not None:
                 ref = h_first
@@ -2955,6 +3003,10 @@ def main(argv=None):
             ),
         )
         top_summary.update(reference_times)
+        if merged:
+            top_summary["water_gap_rows"] = sum(
+                fs["water_gap_rows"] for fs in file_summaries
+            )
         if has_water:
             top_summary["water_method"] = args.water_method
         top_summary.update(

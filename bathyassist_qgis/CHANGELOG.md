@@ -1,5 +1,11 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev1 · Experimental
+
+- 02と一括解析に同一観測所の水位Excel複数選択を追加。時刻順に統合し、同値重複をまとめます。基準・水位の競合は停止します。指定した最大間隔を超える区間の内部は補正しません。統合時の採否を記録します。
+- Added optional multi-workbook input in correction and batch analysis. Merge matching observations at one gauge, reject conflicts, exclude gaps above a user limit and record provenance. Single-file behaviour is retained.
+- 連絡先を更新しました。Contact updated. Local test build, no version DOI.
+
 ## 0.21.0 · Experimental
 
 - 「BathyAssist について」に使い方、GitHub Issues、環境情報のコピーを追加。

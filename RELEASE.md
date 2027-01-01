@@ -1,8 +1,12 @@
-# BathyAssist for QGIS 0.21.0
+# BathyAssist for QGIS 0.22.0-dev1
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
 
-## Changes and upgrade
+## Local verification only
+
+Use 02 or batch analysis to test the new multi-workbook input. See the two guides for the separate single-workbook and multi-workbook policies. Do not submit this development ZIP. Verify Windows and Qt 6 separately before any release. Do not reuse the earlier DOI.
+
+## Inherited changes and upgrade from 0.21.0
 
 RC2 adds links to the user guide and GitHub Issues in About BathyAssist. The copy button writes six environment fields locally. Check the three buttons after restarting QGIS. The plugin version remains 0.21.0.
 
@@ -32,7 +36,7 @@ The local release check used Python 3.12, Bandit 1.9.4, flake8 7.5.0 and detect-
 In the QGIS Python environment run the following from the same root. The number 3 sets the worker count. Use 1 for a low-memory system. The scripts use separate processes and private working directories. Never execute a plugin archive from an untrusted source.
 
 ~~~sh
-python -B qa_run.py ../qa-0210 3
+python -B qa_run.py ../qa-0220-dev1 3
 python -B tests/scenarios18.py ../synthetic
 python -B tests/summarize18.py ../synthetic ../tables
 python -B tests/audit19.py ../synthetic ../tables
@@ -41,7 +45,7 @@ python -B tests/audit20.py ../synthetic ../tables
 
 For an additional check in a clean QGIS profile, open the two-day synthetic survey. Use direct projection, the median section length and common automatic width. At S02 expect about 16.982 m of shared support and RMSE of 5.95 mm. Use the first date and S01 for 09:00:00–09:00:36 and 09:00:37–09:01:13. Expect 37 observations per window, about 14.949 m shared and RMSE of 5.73 mm. Check the summary ZIP with minLoD off and at 5 mm. Keep a copy of any prior profile for rollback.
 
-## Build evidence
+## Historical evidence for 0.21.0 only
 
 The candidate prepared on 2026-12-28 (RC2) contains 87 files. Fifty automated cases passed on Linux QGIS 3.40.6 with Qt 5. Five of these were also run at 150% scale. The earlier candidate used the same calculation code. In that earlier run the 76 CSV tables from two synthetic comparison runs were byte-identical to 0.20.0 on the same Linux system. This comparison covers 5,346 data rows. Manual checks on Windows with QGIS 4.2.3 covered the About dialog, synthetic repeat and threshold comparisons, report exports, depth mapping and four-panel maps. Windows QGIS 3.44 was tested on an earlier build. These checks do not establish survey accuracy or repository approval.
 
@@ -51,7 +55,7 @@ Installer SHA-256
 
 When reviewing a rebuild, check the per-file digests as well. Different compressors can produce different archive bytes. Publish the matching source with a version tag before submitting an update to the [existing plugin](https://plugins.qgis.org/plugins/bathyassist_qgis/). Consult [publication requirements](https://plugins.qgis.org/docs/publish), [approval](https://plugins.qgis.org/docs/approval) and [scanner documentation](https://plugins.qgis.org/docs/security-scanning/tools). Keep field data, full exports, private logs and development kits out of the repository. The Zenodo version DOI is 10.5281/zenodo.25707278. It resolves after publication.
 
-## 日本語での確認事項
+## 旧版 0.21.0 の確認記録
 
 RC2では「BathyAssist について」に「使い方」「不具合報告・改善要望」「環境情報をコピー」を追加しました。公開候補版の対象は横断面の成果物ZIP、時刻入力、入力条件の案内、測線ラベル、CSVの読み込み処理です。0.15.3 から更新する場合は計画測線、反復比較、差分統計、検出限界も含まれます。旧プロジェクトを複製し、最初は別プロファイルで確認してください。旧プロジェクト内の保存済みフォント指定は書き換えません。
 

@@ -14,11 +14,15 @@ if __name__ == "__main__":
     checked = []
     metadata = Path(about.__file__).with_name("metadata.txt")
     lines = metadata.read_text(encoding="utf-8").splitlines()
+    contact = "ryuna.abe.dev@gmail.com"
+    assert "email=" + contact in lines
     assert "tracker=" + about.ISSUES in lines
     assert "homepage=" + about.GUIDE in lines
 
     def inspect_dialog(d):
         assert "Development assistance: ChatGPT (OpenAI)" in d.details.text()
+        assert contact in d.details.text()
+        assert contact not in about.environment()
         assert d.ok.isDefault()
         assert d.guide.text() == i18n.bi("使い方", "User guide")
         board = Mock()
@@ -30,7 +34,7 @@ if __name__ == "__main__":
             board.setText.assert_called_once_with(about.environment())
             fields = board.setText.call_args.args[0].splitlines()
             assert len(fields) == 6
-            assert fields[0] == "BathyAssist 0.21.0"
+            assert fields[0] == "BathyAssist 0.22.0-dev1"
             assert fields[4] in (
                 "OS Linux", "OS Windows", "OS macOS", "OS Other"
             )

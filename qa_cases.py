@@ -11,5 +11,5 @@ CASES = (
     "ui73 named_export import71 datum71 area_regression "
     "area_regression_en boundary_cases v07 v06 v05 research "
     "interaction space_test investigate install_test privacy verify "
-    "extra gui_chain boundary acceptance units21"
+    "extra gui_chain boundary acceptance units21 water22 water22_en"
 ).split()

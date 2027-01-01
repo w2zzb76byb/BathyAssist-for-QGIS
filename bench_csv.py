@@ -19,7 +19,7 @@ import numpy as np
 def test(path, previous, candidate):
     results = {}
     checks = []
-    for key, archive in [("0.20.0", previous), ("0.21.0", candidate)]:
+    for key, archive in [("0.20.0", previous), ("0.22.0-dev1", candidate)]:
         with tempfile.TemporaryDirectory() as td:
             with zipfile.ZipFile(archive) as z:
                 assert z.testzip() is None
