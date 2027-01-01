@@ -1,5 +1,11 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev2 · Experimental
+
+- 02で測深CSVを個別保存、または1調査に統合。07は比較元と比較先で個別に統合。重複の採否と原本行を記録し、軌跡をファイル境界で分割。
+- 水位統合は完全一致が初期値。任意の加重平均は同時刻の全値が許容差に収まる場合だけ行い、入力値・相対重み・採用結果を記録。
+- Save individual CSV surveys or merge parts of one survey in 02 and either side of 07. Keep source rows and track breaks. Optionally average simultaneous water readings with positive weights and a user-defined tolerance. Strict matching remains the default.
+
 ## 0.22.0-dev1 · Experimental
 
 - 02と一括解析に同一観測所の水位Excel複数選択を追加。時刻順に統合し、同値重複をまとめます。基準・水位の競合は停止します。指定した最大間隔を超える区間の内部は補正しません。統合時の採否を記録します。

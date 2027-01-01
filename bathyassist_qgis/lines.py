@@ -106,11 +106,14 @@ def display(bundle):
     run = []
     segments = []
     for i, ok in enumerate(core.coordinate_mask(s)):
-        if not ok:
+        boundary = (s.track_segments is not None and i > 0
+                    and s.track_segments[i] != s.track_segments[i - 1])
+        if not ok or boundary:
             if len(run) > 1:
                 segments.append(run)
             run = []
-            continue
+            if not ok:
+                continue
         p = QgsPointXY(s.data[i, 1], s.data[i, 0])
         run.append(p)
         f = QgsFeature(points.fields())

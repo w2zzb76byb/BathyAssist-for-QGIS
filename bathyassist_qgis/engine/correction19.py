@@ -1938,6 +1938,13 @@ def _process_single_dataset(
     upper_water_col = f"upper_water_{time_col}"
 
     allrows = []
+    source_map = getattr(args, "survey_sources", {}).get(raw_path.resolve())
+    # Re-reading a sanitised merged CSV loses the original GPS reason.
+    issues = (
+        (r["coordinate_status"] for r in source_map.values()
+         if r["coordinate_status"] != "ok")
+        if source_map is not None else getattr(parsed, "reasons", {}).values()
+    )
     water_levels_for_rows = []
     for n, lat, lon, depth, temp, timestamp, t, time_str in parsed:
         valid_xy = _is_valid_xy(lat, lon)
@@ -2002,7 +2009,15 @@ def _process_single_dataset(
             "gps_valid": int(valid_xy),
             "depth_valid": int(valid_depth),
         }
-        if getattr(parsed, "reasons", {}):
+        if source_map is not None:
+            info = source_map[n]
+            result.update(
+                survey_source_id=info["survey_source_id"],
+                source_csv_row=info["source_csv_row"],
+                track_segment_id=info["segment_id"],
+                coordinate_status=info["coordinate_status"],
+            )
+        elif getattr(parsed, "reasons", {}):
             result["coordinate_status"] = parsed.reasons.get(n, "ok")
         if sound_on:
             result["sound_speed_mps"] = c_actual
@@ -2122,7 +2137,7 @@ def _process_single_dataset(
             summary, time_col, tz_label, sound_on, sound_summary
         )
         summary["coordinate_issues"] = dict(
-            collections.Counter(getattr(parsed, "reasons", {}).values())
+            collections.Counter(issues)
         )
         return summary, allrows, [], []
 
@@ -2295,7 +2310,7 @@ def _process_single_dataset(
         summary, time_col, tz_label, sound_on, sound_summary
     )
     summary["coordinate_issues"] = dict(
-        collections.Counter(getattr(parsed, "reasons", {}).values())
+        collections.Counter(issues)
     )
     return summary, allrows, gps, unique
 
@@ -2367,7 +2382,7 @@ def _write_single_dataset_outputs(
     )
 
 
-def main(argv=None, *, merged=None):
+def main(argv=None, *, merged=None, survey_sources=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--raw",
@@ -2498,6 +2513,7 @@ def main(argv=None, *, merged=None):
     has_water = args.water is not None or merged is not None
     args.blocked = merged.blocked if merged else frozenset()
     args.water_audit = merged.audit if merged else None
+    args.survey_sources = survey_sources or {}
     include_header = not args.no_annotated_header
     if not has_water:
         if args.depth_offset != 0.0:
@@ -2907,7 +2923,12 @@ def main(argv=None, *, merged=None):
                 write_csv(
                     tx.stage / "combined_qgis_depth_points.csv",
                     combined_gps,
-                    list(combined_gps[0]),
+                    # Each survey has a fixed row schema. Include the
+                    # combined identifiers even for mixed input schemas.
+                    ["survey_index", "source_file"] + list(dict.fromkeys(
+                        key for batch in staged for row in batch[8][:1]
+                        for key in row
+                    )),
                 )
             if combined_unique:
                 write_csv(

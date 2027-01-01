@@ -15,10 +15,10 @@ from dataclasses import replace
 import numpy as np
 from osgeo import ogr, osr
 from .engine import policy
-from . import analysis as a, water_merge as wm
+from . import analysis as a, water_merge as wm, survey_merge as sm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.22.0-dev1"
+VERSION = "0.22.0-dev2"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -99,6 +99,57 @@ def water_info(path, zone):
         intervals_s=sorted(set((b - a) / 1000 for a, b in zip(t, t[1:]))),
         sha256=sha(path),
     )
+
+
+def describe_group(paths, zone, clock=0, water=None, sound=False):
+    """Run the actual merge for preview, without retaining data on cancel."""
+    with tempfile.TemporaryDirectory() as tmp:
+        group = sm.prepare(
+            sm.Group(tuple(paths)), Path(tmp) / "survey.csv", zone,
+            clock, sound,
+        )
+        info = describe(group.path, True, zone, clock, water, sound)
+        for key in ("source_count", "duplicate_rows", "segment_count",
+                    "source_hashes"):
+            info[key] = group.audit[key]
+        return info
+
+
+def _group_raw(paths, hashes, sizes, stage, opts, cancel):
+    """Build one time series per user-confirmed survey, never across slots."""
+    sources, records, prepared = {}, {}, []
+    start = 0
+    for slot, count in enumerate(sizes):
+        end = start + count
+        group = paths[start:end]
+        if count == 1:
+            prepared.append(group[0])
+        else:
+            prefix = f"merged_{slot+1:02d}"
+            item = sm.prepare(
+                sm.Group(tuple(group)), stage / (prefix + ".csv"),
+                opts["zone"], opts.get("clock", 0), opts.get("sound", False),
+                cancel,
+            )
+            audit = item.audit
+            if audit["source_hashes"] != hashes[start:end]:
+                raise ValueError(_t("入力変更を検出"))
+            audit.update(
+                mapping=prefix + "_rows.csv", raw=prefix + ".csv",
+                input_slot=slot + 1,
+            )
+            sm.save_mapping(stage / audit["mapping"], item)
+            sources[item.path.resolve()] = {
+                r["source_row"]: r for r in item.mapping if not r["duplicate"]
+            }
+            if len(sources[item.path.resolve()]) != audit["rows"]:
+                raise ValueError(_t("入力変更を検出"))
+            records[slot] = audit
+            prepared.append(item.path)
+        start = end
+    if len({sha(p) for p in prepared}) != len(prepared):
+        raise ValueError(_t("同一データです。"))
+    return prepared, sources, records
 
 
 def describe(
@@ -265,6 +316,9 @@ def point_file(csvfile, path, cancel):
                 ogr.OFTInteger64
                 if k in (
                     "source_row",
+                    "survey_source_id",
+                    "source_csv_row",
+                    "track_segment_id",
                     "gps_valid",
                     "depth_valid",
                     "review_depth_flag",
@@ -454,6 +508,7 @@ def run(
     expected=None,
     cancel=lambda: False,
     progress=lambda s: None,
+    survey_groups=None,
     **kw,
 ):
     start = perf_counter()
@@ -478,6 +533,19 @@ def run(
     opts.setdefault("version", 1)
     opts["zone"] = zone
     raw = mode in ("batch", "correct")
+    originals = paths
+    sizes = (tuple(survey_groups) if survey_groups is not None
+             else (1,) * len(paths))
+    if (not sizes or any(type(n) is not int or n < 1 for n in sizes)
+            or sum(sizes) != len(paths)
+            or (survey_groups is not None and not raw)
+            or (mode == "batch" and len(sizes) != 2)
+            or (max(sizes) > 1 and opts["version"] not in (1, 2))):
+        raise ValueError(bi(
+            "測深CSVの組分けを確認してください。07には2調査が必要です。",
+            "Check CSV grouping. Tool 07 requires two surveys.",
+        ))
+    merges = {}
     if mode == "batch" and not water:
         raise ValueError(_t("水位Excelが必要です。"))
     revision = kw.pop("revision05", None)
@@ -529,7 +597,29 @@ def run(
                 raise ValueError(_t("入力変更を検出"))
             if multi:
                 a.save(stage / "water_merge.json", m["water"])
-            files = a.correct(paths, series, stage / "correction", **opts)
+            if max(sizes) > 1:
+                paths, source_rows, merges = _group_raw(
+                    originals, hashes, sizes, stage, opts, cancel,
+                )
+                m["survey_groups"] = list(sizes)
+            if len(paths) > 2:
+                m["individual_surveys"] = len(paths)
+            files = a.correct(
+                paths, series, stage / "correction", **opts,
+                survey_sources=source_rows if merges else None,
+            )
+            if merges:
+                # The correction engine numbers surveys chronologically.
+                # Preserve both that ID and the user's input order.
+                report = stage / "correction" / "processing_summary.json"
+                summary = json.loads(report.read_text(encoding="utf8"))
+                indices = {
+                    row["raw_sha256"]: j
+                    for j, row in enumerate(summary.get("files", [summary]), 1)
+                }
+                for slot, audit in merges.items():
+                    audit["survey_index"] = indices[sha(paths[slot])]
+                a.save(stage / "survey_merge.json", list(merges.values()))
         else:
             files = paths
         if cancel():
@@ -568,8 +658,11 @@ def run(
                     gp = sub / (tag + "_points.gpkg")
                     point_file(dst, gp, cancel)
                     item["points"] = gp.relative_to(stage).as_posix()
+            if i in merges:
+                item["survey_merge"] = merges[i]
             m["surveys"].append(item)
-        tag = "_to_".join(labels)
+        tag = ("_to_".join(labels) if len(labels) <= 2
+               else f"{min(labels)}_{max(labels)}_{len(labels)}surveys")
         m["tag"] = tag
         if mode not in ("correct", "import"):
             kw["dates"] = [s["date"] for s in m["surveys"]]
@@ -594,7 +687,7 @@ def run(
                     if f.name == "sections.csv":
                         m["sections"] = "area/" + new.name
         progress(sf.Step(bi("保存内容の確認", "Verifying output"), 98))
-        if hashes != [sha(p) for p in paths] or (
+        if hashes != [sha(p) for p in originals] or (
             water and confirmed[-1] != wm.digest(water, zone, cancel)
         ):
             raise ValueError(_t("入力変更を検出"))

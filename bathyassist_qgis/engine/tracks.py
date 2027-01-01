@@ -165,6 +165,8 @@ def analyze_tracks(
     cuts = (assignment[1:] != assignment[:-1]) | (
         np.linalg.norm(np.diff(xy, axis=0), axis=1) > settings.track_jump_m
     )
+    if survey.track_segments is not None:
+        cuts |= np.diff(survey.track_segments[idx]) != 0
     if usable:
         cuts |= np.diff(times) > settings.track_gap_s * 1000
     # Break sustained motion largely perpendicular to the cross section.

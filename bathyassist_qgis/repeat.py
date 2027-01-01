@@ -87,6 +87,8 @@ def split(dataset, fields):
             survey,
             data=arr,
             rows=survey.rows[keep].copy(),
+            track_segments=survey.track_segments[keep].copy()
+            if survey.track_segments is not None else None,
             quality=quality,
             raw_depth=survey.raw_depth[keep].copy()
             if survey.raw_depth is not None

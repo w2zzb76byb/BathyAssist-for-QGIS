@@ -91,7 +91,7 @@ if __name__ == "__main__":
             from qgis.PyQt.QtWidgets import QPushButton
 
             def accept(dialog):
-                if "0.22.0-dev1" in dialog.windowTitle():
+                if "0.22.0-dev2" in dialog.windowTitle():
                     inputs = dialog.findChildren(QLineEdit)
                     for widget, v in zip(inputs, [*paths, dest]):
                         widget.setText(str(v))

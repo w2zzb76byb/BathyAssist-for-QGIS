@@ -1,10 +1,10 @@
-# BathyAssist for QGIS 0.22.0-dev1
+# BathyAssist for QGIS 0.22.0-dev2
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
 
 ## Local verification only
 
-Use 02 or batch analysis to test the new multi-workbook input. See the two guides for the separate single-workbook and multi-workbook policies. Do not submit this development ZIP. Verify Windows and Qt 6 separately before any release. Do not reuse the earlier DOI.
+Test 02 with three individual surveys and with split files merged into one. Test both sides of 07 independently. Verify strict and weighted water matching, including a rejected conflict and a manual check of the weighted result. See the two guides for the separate single-workbook and multi-workbook policies. Do not submit this development ZIP. Verify Windows and Qt 6 separately before any release. Do not reuse the earlier DOI.
 
 ## Inherited changes and upgrade from 0.21.0
 

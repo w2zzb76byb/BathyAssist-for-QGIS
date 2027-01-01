@@ -29,7 +29,7 @@ def environment():
     v = Qgis.QGIS_VERSION_INT
     py = ".".join(map(str, sys.version_info[:3]))
     return (
-        "BathyAssist 0.22.0-dev1\n"
+        "BathyAssist 0.22.0-dev2\n"
         f"QGIS {v // 10000}.{v // 100 % 100}.{v % 100}\n"
         f"Qt {qVersion()}\nPyQt {PYQT_VERSION_STR}\n"
         f"OS {os_name}\nPython {py}"
@@ -53,7 +53,7 @@ class AboutDialog(QDialog):
         self.details = QLabel()
         self.details.setTextFormat(Qt.TextFormat.PlainText)
         self.details.setText(
-            "BathyAssist for QGIS  0.22.0-dev1   ·   Experimental\n"
+            "BathyAssist for QGIS  0.22.0-dev2   ·   Experimental\n"
             + credits
             + "\nryuna.abe.dev@gmail.com"
             + "\n"

@@ -20,7 +20,7 @@ repo = Path(__file__).resolve().parent
 base = Path(sys.argv[1]).resolve()
 base.mkdir(parents=True, exist_ok=True)
 name = "bathyassist_qgis"
-archive = repo / "BathyAssist_for_QGIS_v0.22.0-dev1.zip"
+archive = repo / "BathyAssist_for_QGIS_v0.22.0-dev2.zip"
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 cases = CASES
 if len(sys.argv) > 3:

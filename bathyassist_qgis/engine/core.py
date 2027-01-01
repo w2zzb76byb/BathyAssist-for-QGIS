@@ -148,6 +148,7 @@ class Survey:
     constant_level_m: float | None = None
     datum: str = ""
     raw_depth: np.ndarray | None = None
+    track_segments: np.ndarray | None = None
 
 
 @dataclass
@@ -354,6 +355,7 @@ def load_survey(path, mode="line", name=None, tz=JST):
     ))
     data = []
     source_rows = []
+    segments = []
     bad = 0
     raw_depth = []
     corrected_bed = False
@@ -430,6 +432,11 @@ def load_survey(path, mode="line", name=None, tz=JST):
                     references.add(float(cell("reference_level_m")))
                 except ValueError:
                     raise ValueError(_t("基準水位が不正です。"))
+            if "track_segment_id" in columns:
+                segment = int(cell("track_segment_id"))
+                if not 0 < segment <= 2**63 - 1:
+                    raise ValueError(_t("source_row が不正です。"))
+                segments.append(segment)
             if "source_row" in header:
                 try:
                     line_no = int(cell("source_row"))
@@ -526,6 +533,7 @@ def load_survey(path, mode="line", name=None, tz=JST):
         quality,
         mode,
         raw_depth=np.array(raw_depth) if corrected else None,
+        track_segments=np.asarray(segments, np.int64) if segments else None,
     )
 
 
@@ -692,12 +700,10 @@ def detect_sections(survey, origin, settings):
             and not survey.quality["time_reversals"]
         ):
             jumps = np.linalg.norm(np.diff(track, axis=0), axis=1)
-            cuts = (
-                np.flatnonzero(
-                    (jumps > max(10.0, 5 * rad)) | (np.diff(times) > 30000)
-                )
-                + 1
-            )
+            gap = (jumps > max(10.0, 5 * rad)) | (np.diff(times) > 30000)
+            if survey.track_segments is not None:
+                gap |= np.diff(survey.track_segments[gps]) != 0
+            cuts = np.flatnonzero(gap) + 1
             chunks = [np.unique(p, axis=0) for p in np.split(track, cuts)]
             chunks = [p for p in chunks if len(p) >= settings.min_unique]
             if len(chunks) > 1:

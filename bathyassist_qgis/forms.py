@@ -283,7 +283,28 @@ def report(m):
             + " / "
             + str(r["before"])
         )
-    for s in m["surveys"]:
+    if isinstance(m.get("water"), dict) and m["water"].get("sources"):
+        parts.append(bi("水位統合記録｜", "Water audit｜") + "water_merge.json")
+    many = len(m["surveys"]) > 2
+    if many:
+        parts.append(bi(
+            "個別保存｜{0}調査。補正・時刻整形の結果は correction フォルダ内。",
+            "Separate results｜{0} surveys. See the correction folder for "
+            "per-file results.",
+        ).format(len(m["surveys"])))
+    for i, s in enumerate(m["surveys"], 1):
+        if many:
+            parts.append(bi("調査 {0}｜", "Survey {0}｜").format(i)
+                         + (s.get("csv") or _t("時刻のみ")))
+        if s.get("survey_merge"):
+            from .survey_ui import summary
+
+            merged = s["survey_merge"]
+            parts.append(summary(merged))
+            parts.append(bi("測深統合記録｜", "Survey audit｜")
+                         + "survey_merge.json")
+            parts.append(bi("元行の対応表｜", "Row mapping｜")
+                         + merged["mapping"])
         parts.append(details(s))
     if single:
         parts.append(
@@ -907,7 +928,10 @@ def show(plugin, result, style=None):
     if d.exec() and nextmode:
         plugin.guard(
             nextmode[0],
-            tuple(ids) if nextmode[0] in ("area", "single") else (),
+            tuple(ids) if (
+                (nextmode[0] == "area" and len(ids) == 2)
+                or (nextmode[0] == "single" and len(ids) <= 2)
+            ) else (),
         )
 
 
@@ -969,7 +993,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev1")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev2")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -987,7 +1011,12 @@ def process(plugin, mode, handoff=()):
         target.addRow(label, item)
         return item
 
-    def file(label, ext="csv", value="", extra=None):
+    if raw:
+        from . import survey_ui
+
+        raw_inputs = survey_ui.Inputs(d, mode)
+
+    def file(label, ext="csv", value="", extra=None, raw_box=None):
         row = QHBoxLayout()
         item = QLineEdit(value)
         row.addWidget(item)
@@ -995,6 +1024,8 @@ def process(plugin, mode, handoff=()):
         row.addWidget(button)
         if extra:
             row.addWidget(extra)
+        if raw_box is not None:
+            raw_inputs.bind(raw_box, item, button, row)
 
         def choose():
             p = (
@@ -1079,7 +1110,8 @@ def process(plugin, mode, handoff=()):
             if single
             else (_t("または生CSV") if raw else _t("または全件CSV"))
             if box
-            else label
+            else label,
+            raw_box=box if raw else None,
         )
         if box:
             box.setObjectName("source" + str(i))
@@ -1093,6 +1125,9 @@ def process(plugin, mode, handoff=()):
     if len(inputs) == 2:
 
         def swap():
+            if raw:
+                raw_inputs.swap()
+                return
             (x, a), (y, b) = inputs
             u, v = a.text(), b.text()
             if x:
@@ -1105,6 +1140,8 @@ def process(plugin, mode, handoff=()):
         rev = QPushButton(_t("比較元 ⇄ 比較先"))
         rev.clicked.connect(swap)
         form.addRow(rev)
+        if raw:
+            raw_inputs.reverse = rev
     if raw:
         waterbox = combo("water")
         form.addRow(_t("水位観測表"), waterbox)
@@ -1383,7 +1420,18 @@ def process(plugin, mode, handoff=()):
         zones = []
         policies = []
         proofs = []
+        groups = []
         for i, (box, it) in enumerate(inputs):
+            if raw and raw_inputs.groups[i]:
+                for group in raw_inputs.groups[i].groups():
+                    if not all(p.is_file() for p in group):
+                        raise ValueError(_t("CSVが見つかりません。"))
+                    groups.append(group)
+                    paths.extend(group)
+                    names.append(", ".join(p.name for p in group))
+                    policies.append(zero.isChecked())
+                    proofs.append("")
+                continue
             map_layer = selected(box) if box else None
             if map_layer and raw:
                 p, m = L.original(map_layer)
@@ -1425,6 +1473,7 @@ def process(plugin, mode, handoff=()):
             )
             proofs.append(m.get("evidence", "") if map_layer else "")
             paths.append(p)
+            groups.append((p,))
         if registered:
             if len(registered) > 1 or (
                 kind != "unknown" and kind not in registered
@@ -1530,12 +1579,19 @@ def process(plugin, mode, handoff=()):
                 note.append(_t("時刻整形のみ。水位補正なし"))
             if area and (not wi or not wi["elevation"]):
                 raise ValueError(_t("一括解析には水面標高が必要です。"))
+        individual = raw and raw_inputs.individual
+        if individual:
+            note.append(survey_ui.shared(len(groups), bool(wi)))
+        if len(groups) != len(paths):
+            kw["survey_groups"] = tuple(map(len, groups))
         with w.policy.scope(policies[0]):
             stats = [
                 w.describe(
-                    p, raw, tz, clockval, wi, raw and sound.isChecked()
+                    group[0], raw, tz, clockval, wi, raw and sound.isChecked()
+                ) if len(group) == 1 else w.describe_group(
+                    group, tz, clockval, wi, sound.isChecked()
                 )
-                for p in paths
+                for group in groups
             ]
         if wi and "sources" in wi:
             note.append(water_ui.summary(wi))
@@ -1559,20 +1615,31 @@ def process(plugin, mode, handoff=()):
                         "注意｜長い間隔でも従来の補正方式を適用します。観測表を確認してください。"
                     )
                 )
-        hashes = [s["sha256"] for s in stats]
+        hashes = [
+            digest for s in stats
+            for digest in (s["source_hashes"] if "source_hashes" in s
+                           else [s["sha256"]])
+        ]
         if len(set(hashes)) != len(paths):
             raise ValueError(_t("同一データです。"))
-        for i, (name, s) in enumerate(zip(names, stats)):
-            note.append(
-                (
-                    bi("調査　", "Survey  ")
-                    if single
-                    else [_t("元\u3000"), _t("先\u3000")][i]
-                )
-                + name
-                + "\n"
-                + details(s)
-            )
+        indices = range(len(stats))
+        if individual:
+            indices = sorted(indices, key=lambda j: stats[j]["local"])
+        for i in indices:
+            s = stats[i]
+            if individual:
+                title = bi("調査 {0}｜", "Survey {0}｜").format(i + 1)
+            elif single:
+                title = bi("調査　", "Survey  ")
+            else:
+                title = [_t("元\u3000"), _t("先\u3000")][i]
+            if len(groups[i]) > 1:
+                title += survey_ui.summary(s) + "\n"
+                note.append(title + "\n".join(
+                    bi("入力｜", "Input｜") + p.name for p in groups[i]
+                ) + "\n" + details(s))
+            else:
+                note.append(title + names[i] + "\n" + details(s))
         if raw:
             note.append(
                 _t(

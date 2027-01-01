@@ -34,6 +34,7 @@ def correct(
     zone="+09:00",
     salinity=0,
     speed=1500,
+    survey_sources=None,
 ):
     from .engine import correction16, correction19
     from .water_merge import Merged, WaterSet, load
@@ -64,10 +65,13 @@ def correct(
     if version == 2:
         args += ["--water-method", "previous"]
     try:
-        if merged:
+        if merged or survey_sources:
             if version not in (1, 2):
                 raise ValueError("Multi-file water requires 3.1.19")
-            correction19.main(args, merged=water)
+            correction19.main(
+                args, merged=water if merged else None,
+                survey_sources=survey_sources,
+            )
         else:
             (correction19 if version else correction16).main(args)
     except SystemExit as error:
@@ -481,7 +485,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.22.0-dev1",
+        plugin_version="0.22.0-dev2",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",
