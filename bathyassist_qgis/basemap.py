@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (
-    QCheckBox, QComboBox, QFormLayout, QLabel, QLineEdit, QSpinBox, QWidget,
+    QCheckBox, QFormLayout, QLabel, QLineEdit, QWidget,
 )
 from qgis.core import (
     QgsCategorizedSymbolRenderer, QgsColorRampShader,
@@ -14,7 +14,8 @@ from qgis.core import (
     QgsRasterLayer, QgsRectangle, QgsSingleBandPseudoColorRenderer,
 )
 
-from .depth_print import background_layer, LayoutRegistrationError
+from .depth_print import background_layers, LayoutRegistrationError
+from .map_stack import Picker
 from .i18n import bi
 from .presentation import label, common_scale
 
@@ -34,36 +35,25 @@ class Options:
         self.panel = QWidget()
         details = QFormLayout(self.panel)
         details.setContentsMargins(0, 0, 0, 0)
-        self.layers = QComboBox()
-        self.layers.setObjectName("basemap")
-        self.layers.setMinimumContentsLength(24)
-        self.layers.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        tree = QgsProject.instance().layerTreeRoot()
+        self.stack = Picker(
+            layer for layer in (n.layer() for n in tree.findLayers())
+            if isinstance(layer, QgsRasterLayer) and layer.isValid()
         )
-        self.layers.addItem(bi("選択してください", "Choose a raster"), None)
-        seen = set()
-        for node in QgsProject.instance().layerTreeRoot().findLayers():
-            base = node.layer()
-            if (isinstance(base, QgsRasterLayer) and base.isValid()
-                    and base.id() not in seen):
-                seen.add(base.id())
-                self.layers.addItem(base.name(), base.id())
-        details.addRow(bi("背景レイヤ", "Background layer"), self.layers)
-        self.opacity = QSpinBox()
-        self.opacity.setRange(1, 100)
-        self.opacity.setValue(70)
-        self.opacity.setSuffix(" %")
-        details.addRow(bi("背景不透明度", "Background opacity"), self.opacity)
+        self.layers, self.opacity = self.stack.rows[0]
+        details.addRow(bi("背景レイヤ・不透明度", "Layer and opacity"), self.stack)
         self.credit = QLineEdit()
         self.credit.setObjectName("basemap_credit")
         self.credit.setPlaceholderText(bi(
-            "出典を入力（必須・110字以内）", "Required credit (up to 110 characters)",
+            "全背景の出典（必須・合計110字以内）", "Credit all layers (max 110 characters)",
         ))
-        self.layers.currentIndexChanged.connect(self.credit.clear)
+        self.stack.selectionChanged.connect(self.credit.clear)
         details.addRow(bi("背景地図の出典", "Basemap credit"), self.credit)
         note = QLabel(bi(
+            "上ほど手前。重ね順はQGISのレイヤパネルに従います。\n"
             "背景地図の利用・転載条件を確認してください。\n"
             "オンライン地図は描画時に通信する場合があります。",
+            "Topmost first, as in the QGIS Layers panel.\n"
             "Check reuse and attribution terms.\n"
             "Online layers may request tiles when drawn.",
         ))
@@ -83,24 +73,37 @@ class Options:
     def value(self):
         if not self.check.isChecked() or not self.check.isEnabled():
             return None
-        choice = (
-            self.layers.currentData() or "", self.opacity.value(),
-            self.credit.text().strip(),
-        )
-        background_layer(*choice)
+        values = self.stack.values()
+        if len(values) == 1:
+            choice = (*values[0], self.credit.text().strip())
+        else:
+            choice = (tuple(k for k, _ in values),
+                      tuple(v for _, v in values), self.credit.text().strip())
+        background_layers(*choice)
         return choice
 
+    def summary(self):
+        return "\n".join(
+            self.stack.names[k] + f"  {v}%" for k, v in self.stack.values()
+        )
 
-def _underlay(layout, front, base, opacity):
-    """Pair separate frames so opacity changes only the selected raster."""
+
+def _underlays(layout, front, layers):
+    """Widen each foreground only once, regardless of the stack size."""
     src = QgsRectangle(front.extent())
-    if not base.extent().intersects(QgsCoordinateTransform(
-        front.crs(), base.crs(), QgsProject.instance()
-    ).transformBoundingBox(src)):
-        raise ValueError("outside basemap")
+    for base, _ in layers:
+        if not base.extent().intersects(QgsCoordinateTransform(
+            front.crs(), base.crs(), QgsProject.instance()
+        ).transformBoundingBox(src)):
+            raise ValueError("outside basemap")
     src.scale(1.20)
     front.zoomToExtent(src)
     front.setBackgroundEnabled(False)
+    # Moving each new item to the bottom preserves top-to-bottom order.
+    return [_underlay(layout, front, base, alpha) for base, alpha in layers]
+
+
+def _underlay(layout, front, base, opacity):
     back = QgsLayoutItemMap(layout)
     layout.addLayoutItem(back)
     back.attemptMove(front.positionWithUnits())
@@ -196,7 +199,7 @@ def export(original, folder, stem, choice):
     """Keep the standard layout and its files intact even on render failure."""
     if not stem or any(c in stem for c in ("/", "\\", ":")):
         raise ValueError("invalid map name")
-    base = background_layer(*choice)
+    layers = background_layers(*choice)
     dpi = original.renderContext().dpi()
     layout = original.clone()
     layout.renderContext().setDpi(dpi)
@@ -207,7 +210,7 @@ def export(original, folder, stem, choice):
     ):
         raise ValueError("invalid foreground")
     _show_outside(layout)
-    backs = [_underlay(layout, m, base, choice[1]) for m in fronts]
+    backs = [b for m in fronts for b in _underlays(layout, m, layers)]
     common_scale(layout, fronts)
     note = layout.itemById("four-notes")
     note.setText(note.text().replace(

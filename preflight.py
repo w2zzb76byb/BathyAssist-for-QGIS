@@ -106,8 +106,8 @@ def inspect_zip(package, dest, source):
         "changelog",
     ):
         require(meta[key].strip(), "Empty " + key)
-    require(meta["version"] == "0.22.0-dev5", "Version mismatch")
-    require("0.22.0-dev5" in meta["changelog"], "Missing changelog")
+    require(meta["version"] == "0.22.0-dev6", "Version mismatch")
+    require("0.22.0-dev6" in meta["changelog"], "Missing changelog")
     require(meta.getboolean("experimental") is True, "Experimental flag")
     for key in ("homepage", "tracker", "repository"):
         url = urlsplit(meta[key])

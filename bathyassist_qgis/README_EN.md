@@ -1,4 +1,16 @@
-# BathyAssist for QGIS 0.22.0-dev5
+# BathyAssist for QGIS 0.22.0-dev6
+
+## Combine soundings and water observations in dev6
+
+- Use 01 to register a single file, or open **Multiple…** in 02 or 07. Merge parts of one survey only. Use separate slots for two surveys in 07. Both inputs accept CSV, TSV, TXT and XLSX in any combination. Legacy XLS is unsupported. Soundings can also use a supported ZIP containing exactly one bathymetry.csv or depth_map_data.csv. Text may use UTF-8 or CP932 with comma, tab, semicolon or whitespace separators.
+- Standard sounding CSV and water XLSX keep the native parsers. For other column layouts or units, enable mapping for those formats in the advanced settings. Other formats prompt for review before processing. Check sheet, delimiter, rows, units (m, cm or mm), clock, dates and offset. Raw positions must be WGS84 decimal degrees. Sounding timestamps can use UNIX seconds or milliseconds, one datetime or separate date and time columns.
+- Choose one station and vertical datum. Keep exact matching for split records. Use weighting only with a defensible observation model. Review the gap limit and survey coverage.
+- After a merge, **BathyAssist / Merged inputs** contains a non-spatial water table and/or raw points. Open the attribute table to inspect observations. Raw points start hidden if corrected points were also created. Select these entries in 02 or 07 without picking the files again. The gauge weights, tolerance and gap limit are restored. Check correction settings and sounding uncertainty on each run.
+- Keep the entire run directory and original files. To restore a run in another project use 01. Re-run older merges once from the original data to create the new layers. The merged_inputs folder may contain unmodified native files, including additional sheets and coordinates, or normalized copies. Check before sharing. The first conversion is recorded under input_conversions in manifest.json. Broken links, modifications and subset filters block reuse.
+
+## Compose multiple backgrounds
+
+Load the project layers first. In 03 depth prints, 05 plan previews and PNGs or 06 standard and derived four-panel maps, enable backgrounds and select one layer. Another row appears if candidates remain. The topmost selected layer in the QGIS Layers panel draws in front. For example, put a GeoTIFF at 40% above aerial imagery at 100%. Fill the required combined credit last. Backgrounds are only for display and do not supply elevations or affect calculations.
 
 ## Import corrected XYZ and transform coordinates
 
@@ -33,7 +45,7 @@ Outputs under **area/storage** include curves.csv, summary.csv and storage.json 
 
 ## Automatic weighting of independent water gauges
 
-1. In 02 or 07 open **Multiple…** beside the water Excel input. **Keep exact matching for parts of a single instrument log.** Enable **Weight simultaneous readings** only for independent instruments observing the same water level at one site and datum. Supply one workbook per device.
+1. In 02 or 07 open **Multiple…** beside the water file input. **Keep exact matching for parts of a single instrument log.** Enable **Weight simultaneous readings** only for independent instruments observing the same water level at one site and datum. Supply one workbook per device.
 2. Confirm time alignment, datum and independence. Supply a justified positive tolerance in metres for the full spread of simultaneous readings. This check precedes averaging and is separate from uncertainty.
 3. **From instrument standard uncertainty** uses a positive standard uncertainty u in metres per instrument. Values of 0.005 and 0.010 give a weight ratio of 4 to 1. Check the meaning of any manufacturer ± specification before use. A tolerance or expanded uncertainty is not itself a standard uncertainty.
 4. **Estimate from simultaneous readings** uses elevations at the exact milliseconds shared by all instruments. It requires at least three independent instruments and 30 common times. Differences between two instruments alone cannot separate their variances. An unstable fit stops the run. Equal and manual weights do not estimate u.
@@ -44,7 +56,7 @@ Outputs under **area/storage** include curves.csv, summary.csv and storage.json 
 
 ## Multiple sounding CSVs
 
-Select **Multiple…** beside the first raw CSV input in 02, then **Add CSVs…**. Extract ZIPs and map nonstandard columns before selection. Originals are preserved.
+Select **Multiple…** beside the first sounding input in 02, then **Add files…**. Originals are preserved.
 
 - **Individual surveys (shared reference)** in 02 saves each file as a separate survey, including sets of three or more. Leave the second slot empty. Check the shared gauge, time offset, settings and water coverage for every survey. Without water, 02 only aligns time.
 - **Merge as one survey** joins parts of the same acquisition. Check the survey, instrument, UTC offset and correction settings. In 07 select parts independently for each side. Keep separate sites and campaigns apart.
@@ -53,18 +65,18 @@ Select **Multiple…** beside the first raw CSV input in 02, then **Add CSVs…*
 
 ## Manual relative weighting of simultaneous levels
 
-Exact matching is the default. Only enable **Weight simultaneous readings** in the multiple Excel dialog for justified small differences on the same gauge and datum. Enter a positive **Tolerance (m)** and a positive **Relative weight** per workbook.
+Exact matching is the default. Only enable **Weight simultaneous readings** in the multiple water file dialog for justified small differences on the same gauge and datum. Enter a positive **Tolerance (m)** and a positive **Relative weight** per workbook.
 
 - At each exact millisecond, the full range of each measured field must fit the tolerance before averaging. Larger differences, conflicting values in a single workbook or inconsistent datums stop the run. Weights do not combine observations at different times.
 - The mean is the sum of the weighted readings divided by the sum of their weights. With a tolerance of 0.020 m and weights of 1 and 3, readings of 11.100 m and 11.120 m give 11.115 m. Equal weights give the arithmetic mean. Identical readings count once at the highest weight. Where an elevation-only sheet contributes to differing elevations, the relative level is left blank.
 - Weights control influence. They do not estimate accuracy or correct systematic bias. The example values are for testing only. Use water_merge_id in the water CSV to look up the original readings, weights, inclusion flags and result in weighted_observations in water_merge.json.
 
-## Working with multiple water workbooks
+## Working with multiple water files
 
-**0.22.0-dev5 · Experimental local test build**　Contact ryuna.abe.dev@gmail.com
+**0.22.0-dev6 · Experimental local test build**　Contact ryuna.abe.dev@gmail.com
 
-1. Keep your earlier installer and use an empty project, a separate profile and a fresh output folder. In tool 02 or 07 (batch analysis) choose **Multiple…** beside the Excel input, then **Add…**. Select two or more files from one gauge. You can add files from other folders. There is no fixed file count cap. Reading and sorting observations requires time and memory.
-2. Check the first sheet of each file. Use A date, B time, C relative level and optional D elevation, or C timestamp and D elevation. Prepare nonstandard columns separately. Use metres, a single gauge, UTC offset and known vertical datum. These are user declarations. Do not mix elevation data and relative-only series.
+1. Keep your earlier installer and use an empty project, a separate profile and a fresh output folder. In tool 02 or 07 (batch analysis) choose **Multiple…** beside the water file input, then **Add…**. Select two or more files from one gauge. You can add files from other folders. There is no fixed file count cap. Reading and sorting observations requires time and memory.
+2. Check the selected sheet of each workbook. Use A date, B time, C relative level and optional D elevation, or C timestamp and D elevation. Enable water column mapping for nonstandard workbooks. Use metres, a single gauge, UTC offset and known vertical datum. These are user declarations. Do not mix elevation data and relative-only series.
 3. Enter the same datum for every file and the correction form. You can fill blanks from row 1. Keep evidence of the datum separately. Enter the maximum permitted interval in seconds, e.g. 300 for a five-minute series. Confirm the conditions, press OK and review the summary. Remove all rows and press OK to clear, or choose a single file.
 4. Merged timestamps are compared in milliseconds. The legacy single-file A/B format rounds to whole seconds, so subsecond data can yield different times. At least two distinct times are required. By default, shared numeric fields at equal times must match exactly. Gauge zeros inferred from paired levels and elevations may span up to 0.01 m for rounded sheets. Conflicts or incomplete readings stop the run.
 5. Intervals up to the limit are eligible. Both linear and previous-value correction skip the interior of longer gaps. Endpoints remain eligible. Rows marked gap or outside_range have no corrected depth or bed elevation. A single workbook retains the previous warning and interpolation policy. Without water, 02 only aligns time.
@@ -73,7 +85,7 @@ Exact matching is the default. Only enable **Weight simultaneous readings** in t
 
 Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
 
-## 0.22.0-dev5　Sharing section comparisons
+## 0.22.0-dev6　Sharing section comparisons
 
 In 05, calculate a confirmed or repeat comparison. Choose **Report ZIP** on the display and export tab. The default is **Off**. Save one, selected or all sections. Standard reports are saved first. Review the ZIP path and expand the file list before confirming. Declining or cancelling keeps the reports. No automatic upload takes place.
 
@@ -104,7 +116,7 @@ Check usage rights and enter the background credit before PNG export. The save d
 
 ### Interactive plan preview
 
-Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab choose a project background (off by default), transparency (0% original, 100% hidden) and sounding layers. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
+Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab, enable **Background** (off by default) and choose a project layer. If another layer is available, **+ Add background (optional)** appears. The top entry in the QGIS Layers panel draws in front. The transparency slider affects the entire stack (0% original, 100% hidden). With multiple layers the bottom starts at 100% opacity and upper layers at 70% so the lower image shows through. Each manual opacity setting stays with its layer until you close the dialog. Credit all backgrounds in the PNG credit field (160 characters total). Choose sounding layers separately. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
 
 New detections can select matching candidate points by survey hash. Recheck point layers after reopening or upgrading. Overlay points are unfiltered, not the profile sample. Dimensions in metres show perpendicular spacing between parallel proposals and endpoint length. Turning off Plan hides dimensions and bands. Use the table when labels cannot fit. Select a row to highlight the corresponding line in magenta. Scroll to zoom, drag to pan and use Fit all to reset. Display controls affect the preview only and reset on reopening. Recalculate after editing planning constraints.
 
@@ -121,7 +133,7 @@ Choose **05 → Survey plan demo** to compare spacing, length and sampling half-
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.22.0-dev5 · Experimental** — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.22.0-dev6 · Experimental** — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
 
 ## Which map in 03?
@@ -142,7 +154,7 @@ Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted
 
 ## Optional basemap in 06
 
-Add a georeferenced raster to QGIS. Select “Also save with basemap” on the four-panel form, then choose the raster, opacity and credit. For derived maps, enable four panels first. Check reuse terms. Existing online layers may make requests when rendered. The default is off.
+Add georeferenced rasters to QGIS. Select “Also save with basemap” on the four-panel form. For derived maps, enable four panels first. Choose a raster. Another row appears if more are available. Layers higher in the QGIS Layers panel draw in front. For example, place an elevation GeoTIFF at 50% opacity above an aerial photo at 100%. Each raster starts at 70%. Changing the selection clears the credit field. Enter the combined credit last (110 characters total). Check reuse terms. Existing online layers may make requests when rendered. The default is off.
 
 Standard files are saved first. Additional PNG and PDF copies ending in _basemap use the same centre across all four panels, with the width and height of the view enlarged by 20% for context. Results and analysis extent stay unchanged. Choose a version from the notification. Check the credit and coverage in the exported files.
 
@@ -158,7 +170,7 @@ BathyAssist compares repeated sonar surveys. It corrects depths using recorded w
 
 ## Area maps from 01 to 03, with optional correction in 02
 
-1. Choose **01 → Import with column mapping** for CSV, ZIP or water XLSX. Confirm the first row, columns A–Z, units and UTC offset. For a ZIP, include one bathymetry.csv or depth_map_data.csv. The mapping dialog accepts UTF-8 and CP932 CSV up to 64 MiB after decompression. The original and mapping are retained. For uncorrected soundings, skip to step 5. A device header spelled longtitude is recognized. Resolve ambiguous fields manually. Invalid coordinate reasons refer to the original import. Further correction uses blank cells for unusable coordinates. Check units when normalized timestamps are ambiguous or height headers mention cm or mm.
+1. Choose **01 → Import with column mapping** for CSV, TSV, TXT, XLSX or a supported sounding ZIP. Confirm the first row, columns A–Z, units and UTC offset. For a ZIP, include one bathymetry.csv or depth_map_data.csv. The mapping dialog accepts UTF-8 and CP932 CSV up to 64 MiB after decompression. The original and mapping are retained. For uncorrected soundings, skip to step 5. A device header spelled longtitude is recognized. Resolve ambiguous fields manually. Invalid coordinate reasons refer to the original import. Further correction uses blank cells for unusable coordinates. Check units when normalized timestamps are ambiguous or height headers mention cm or mm.
 2. For water workbooks select the worksheet, row interval, date column or starting date, time, stage and optional elevation. Heights share one unit. Check any date suggested from the sheet name. Only enable rollover for verified midnight crossings. An ambiguous timestamp needs the original export.
 3. In 02, turn sound speed correction off if temperature is unavailable. Missing or invalid positions retain usable time and depth in the full table. They have no geometry. With no valid locations there is no corrected map layer. Stage alone supplies no bed elevation.
 4. Use **02 → Review, exclude or restore points** to drag across a graph, refine inclusive local times or use an earlier map selection. Inspect red marks, enter a reason and save a copy. Undo with Ctrl+Z. Restore the previous snapshot from the filtered layer. This preserves the reference and recalculates coordinate counts. Recreate maps from the copy.
@@ -169,7 +181,7 @@ BathyAssist compares repeated sonar surveys. It corrects depths using recorded w
 
 Use QGIS 3.40–3.x or 4.x with Python 3.10 or newer. The declared version range is broader than our test environment. QGIS Python needs NumPy, SciPy, Matplotlib, GDAL/OGR and PROJ. Contours use ContourPy. Install any missing dependencies through the provider of your QGIS environment. BathyAssist does not install dependencies.
 
-1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.22.0-dev5.zip** without unpacking it. A separate QGIS profile can keep an older version available.
+1. Save a copy of the project and keep the old ZIP. In **Plugins → Manage and Install Plugins → Install from ZIP**, select **BathyAssist_for_QGIS_v0.22.0-dev6.zip** without unpacking it. A separate QGIS profile can keep an older version available.
 2. Restart QGIS. Open **BathyAssist → About BathyAssist**. A Japanese QGIS interface selects Japanese. All other interface languages select English. Restart QGIS after changing the application language. User names, source fields, existing layers and saved figures retain their original text.
 3. Select **Synthetic demo** and a writable working folder. Inspect the bed change raster. A typical common area is 678.25 m². Use the [FAQ](FAQ.md) for known differences in volume. Demo coordinates and dates are artificial.
 4. Under **06 Create outputs → Four-panel map, PNG and PDF**, select the change layer. The layout opens and both files are saved automatically. The folder and file names include dates and the output type. Repeated exports get a numeric suffix.
@@ -233,17 +245,17 @@ The machine-readable folders, schema keys, support codes and identifiers stay st
 
 Use synthetic data when reporting an issue. Share only the reviewed RX diagnostic line, versions, steps and expected behaviour. Avoid actual coordinates, maps, file paths, personal names, survey data and full logs. This experimental tool has no promised support schedule. Verify results independently before use.
 
-### Survey times in 0.22.0-dev5
+### Survey times in 0.22.0-dev6
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### Working with sites
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### Working with 0.22.0-dev5
+### Working with 0.22.0-dev6
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
-- In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
+- In 03 enable A4 and the optional basemap. Select one or more project rasters as in 06. The top layer in the QGIS Layers panel draws in front. Set opacity for each, then enter the combined credit (110 characters total). Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
 - Area calculations show stage, approximate progress and elapsed time. Indexing may delay cancellation.
 - In 05 turn on preview shading with both dates visible. Datum offsets may mimic changes. Preview figures remain for review only, without area totals.
 

@@ -24,7 +24,7 @@ from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.core import Qgis, QgsProject, QgsVectorLayer
 from qgis.gui import QgsCollapsibleGroupBox
-from . import layers as L, workflow as w, lines, minlod
+from . import layers as L, workflow as w, lines, minlod, input_files
 
 
 def combo(kind, preferred=None):
@@ -289,6 +289,11 @@ def report(m):
         )
     if isinstance(m.get("water"), dict) and m["water"].get("sources"):
         parts.append(bi("水位統合記録｜", "Water audit｜") + "water_merge.json")
+    if m.get("merged_inputs"):
+        parts.append(bi(
+            "統合した入力｜レイヤパネルに追加しました。02・07の一覧から再利用できます。",
+            "Merged inputs｜Added to Layers. Select them again in 02 or 07.",
+        ))
     many = len(m["surveys"]) > 2
     if many:
         parts.append(bi(
@@ -421,6 +426,7 @@ def report(m):
 
 def import_settings(win, mode, directory):
     """One editable draft. Only the explicit import button accepts it."""
+    from .i18n import bi
     raw = mode == "raw"
     d = QDialog(win)
     d.setWindowTitle(
@@ -450,7 +456,7 @@ def import_settings(win, mode, directory):
                     d,
                     _t("原本を選択"),
                     current,
-                    "CSV (*.csv)" if raw else "Excel (*.xlsx)",
+                    input_files.file_filter(raw),
                 )[0]
             if result:
                 edit.setText(result)
@@ -462,7 +468,10 @@ def import_settings(win, mode, directory):
         form.addRow(label, row)
         return edit
 
-    source = path_row(_t("生測深 CSV") if raw else _t("水位表 XLSX"), "")
+    source = path_row(
+        bi("測深ファイル", "Soundings") if raw
+        else bi("水位ファイル", "Water file"), ""
+    )
     target = path_row(_t("保存先"), directory, True)
     zone = QLineEdit("+09:00", d)
     form.addRow(_t("現地時差"), zone)
@@ -487,9 +496,8 @@ def import_settings(win, mode, directory):
 
     def submit():
         path = Path(source.text().strip())
-        if not path.is_file() or path.suffix.lower() != (
-            ".csv" if raw else ".xlsx"
-        ):
+        if (not path.is_file()
+                or path.suffix.lower() not in input_files.extensions(raw)):
             error.setText(_t("原本ファイルを選び直してください。"))
             return
         if not target.text().strip() or not zone.text().strip():
@@ -567,6 +575,10 @@ def simple(plugin, mode):
             return
         p, target, zone, kind, allow, zoom = settings
         plugin.directory = str(w.validate(target))
+        try:
+            spec, digest = input_files.mapping(win, p, mode == "raw", zone)
+        except input_files.Cancelled:
+            return
 
         def done(result):
             map_layer = L.input_layer(*result)
@@ -602,6 +614,8 @@ def simple(plugin, mode):
                 task.isCanceled,
                 allow_zero=allow,
                 method=kind,
+                mapping=spec,
+                expected=digest,
             ),
             done,
         )
@@ -894,7 +908,9 @@ def show(plugin, result, style=None):
     d.resize(665, 460)
     v = QVBoxLayout(d)
     b = table(
-        _t("登録 {0} レイヤ\u3000{1}\n\n").format(len(created), folder)
+        _t("登録 {0} レイヤ\u3000{1}\n\n").format(
+            len(created) + len(m.get("merged_inputs", [])), folder
+        )
         + report(m)
     )
     v.addWidget(b)
@@ -1022,7 +1038,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev5")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev6")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -1068,7 +1084,10 @@ def process(plugin, mode, handoff=()):
         def choose():
             p = (
                 QFileDialog.getOpenFileName(
-                    d, label, "", f"{ext} (*.{ext})"
+                    d, label, "",
+                    input_files.file_filter(raw_box is not None)
+                    if raw and (raw_box is not None or ext == "xlsx")
+                    else f"{ext} (*.{ext})"
                 )[0]
                 if ext
                 else QFileDialog.getExistingDirectory(d, label)
@@ -1101,7 +1120,9 @@ def process(plugin, mode, handoff=()):
     else:
         form.addRow(
             QLabel(
-                _t("生CSV 5列 ｜ WGS84・m・℃・UNIXミリ秒")
+                bi("測深・水位　CSV / TSV / TXT / XLSX　｜　測深は WGS84",
+                   "Soundings and water   CSV / TSV / TXT / XLSX   "
+                   "WGS84 soundings")
                 if raw
                 else bi(
                     "補正済み全件CSVを1回分または2回分登録します。WGS84・m",
@@ -1157,7 +1178,8 @@ def process(plugin, mode, handoff=()):
         item = file(
             bi("または補正済み全件CSV", "Or full corrected CSV")
             if single
-            else (_t("または生CSV") if raw else _t("または全件CSV"))
+            else (bi("または測深ファイル", "Or sounding file")
+                  if raw else _t("または全件CSV"))
             if box
             else label,
             raw_box=box if raw else None,
@@ -1198,6 +1220,7 @@ def process(plugin, mode, handoff=()):
             raw_inputs.reverse = rev
     if raw:
         waterbox = combo("water")
+        waterbox.setObjectName("waterLayer")
         form.addRow(_t("水位観測表"), waterbox)
         from . import water_ui, water_merge as wm
 
@@ -1205,7 +1228,8 @@ def process(plugin, mode, handoff=()):
         auto_datum = ""
         edit_water = QPushButton(bi("複数…", "Multiple…"))
         edit_water.setObjectName("waterMultiple")
-        excel = file(_t("または水位Excel"), "xlsx", extra=edit_water)
+        excel = file(bi("または水位ファイル", "Or water file"),
+                     "xlsx", extra=edit_water)
         excel.setObjectName("waterFile")
 
         def select_one(text):
@@ -1244,9 +1268,28 @@ def process(plugin, mode, handoff=()):
 
         edit_water.clicked.connect(select_many)
         excel.textChanged.connect(select_one)
-        waterbox.currentIndexChanged.connect(
-            lambda n: excel.clear() if n else None
-        )
+
+        def pick_registered(index):
+            nonlocal auto_datum
+            if index:
+                excel.clear()
+            if auto_datum and datum.text() == auto_datum:
+                datum.clear()
+            auto_datum = ""
+            layer = QgsProject.instance().mapLayer(
+                waterbox.currentData() or ""
+            )
+            depth_u.setEnabled(bool(
+                layer and layer.customProperty(
+                    "bathyassist/waterMode", ""
+                ) in ("instrument", "estimate")
+            ))
+            if (layer and layer.customProperty("bathyassist/merged", "")
+                    and not datum.text().strip()):
+                auto_datum = str(layer.customProperty("bathyassist/datum", ""))
+                datum.setText(auto_datum)
+
+        waterbox.currentIndexChanged.connect(pick_registered)
         method = QComboBox()
         method.addItems([_t("線形補間"), _t("直前観測値")])
         form.addRow(_t("水位補正"), method)
@@ -1264,13 +1307,13 @@ def process(plugin, mode, handoff=()):
         if not area:
             form.addRow(
                 QLabel(
-                    _t(
-                        "Excel空欄の場合は時刻整形のみ。補正済み点は作成しません。"
-                    )
+                    bi("水位の指定がない場合は時刻整形のみ。補正済み点は作成しません。",
+                       "No water selected: time formatting only.")
                 )
             )
     directory = file(_t("保存先"), None, plugin.directory)
-    zone = field(_t("現地時差（取得日・Excel）"), "+09:00")
+    zone = field(bi("現地時差（取得日・水位）", "UTC offset") if raw
+                 else _t("現地時差（取得日・Excel）"), "+09:00")
     survey = QComboBox()
     survey.addItems([_t("面測量"), _t("測線測量"), _t("未確認")])
     form.addRow(_t("測量方式"), survey)
@@ -1367,6 +1410,16 @@ def process(plugin, mode, handoff=()):
             sensitivity = QCheckBox(_t("感度分析"))
             detail.addRow(sensitivity)
     if raw:
+        raw_map = QCheckBox(bi(
+            "標準の測深CSVも列と単位を指定する", "Map native sounding CSVs too",
+        ))
+        raw_map.setObjectName("mapSoundings")
+        water_map = QCheckBox(bi(
+            "水位XLSXも列と単位を指定する", "Map water workbooks too",
+        ))
+        water_map.setObjectName("mapWater")
+        detail.addRow(raw_map)
+        detail.addRow(water_map)
         clock = field(_t("時計加算 秒"), "0", detail)
         offset = field(_t("喫水加算 m"), "0", detail)
         sound = QCheckBox(_t("音速補正"))
@@ -1472,7 +1525,7 @@ def process(plugin, mode, handoff=()):
             )
         )
 
-    def prepare():
+    def prepare(conversions):
         target = w.validate(directory.text()) if directory.text() else None
         if not target:
             raise ValueError(_t("保存先を指定してください。"))
@@ -1494,11 +1547,13 @@ def process(plugin, mode, handoff=()):
         policies = []
         proofs = []
         groups = []
+        direct = set()
         for i, (box, it) in enumerate(inputs):
             if raw and raw_inputs.groups[i]:
                 for group in raw_inputs.groups[i].groups():
                     if not all(p.is_file() for p in group):
                         raise ValueError(_t("CSVが見つかりません。"))
+                    direct.add(len(groups))
                     groups.append(group)
                     paths.extend(group)
                     names.append(", ".join(p.name for p in group))
@@ -1507,7 +1562,7 @@ def process(plugin, mode, handoff=()):
                 continue
             map_layer = selected(box) if box else None
             if map_layer and raw:
-                p, m = L.original(map_layer)
+                p, m = L.original(map_layer, parts=True)
                 if m.get("method") in ("line", "area"):
                     registered.add(m["method"])
                 zones.append(m["zone"])
@@ -1529,6 +1584,7 @@ def process(plugin, mode, handoff=()):
                 zones.append(m["zone"])
                 names.append(map_layer.name())
             elif it.text():
+                direct.add(len(groups))
                 p = Path(it.text())
                 names.append(p.name)
             elif i and not area:
@@ -1537,16 +1593,19 @@ def process(plugin, mode, handoff=()):
                 raise ValueError(
                     _t("入力レイヤまたはCSVを選択してください。")
                 )
-            if not p.is_file():
+            selection = p if isinstance(p, tuple) else (p,)
+            if not all(item.is_file() for item in selection):
                 raise ValueError(_t("CSVが見つかりません。"))
             policies.append(
                 m.get("allow_zero", False)
                 if map_layer
                 else zero.isChecked()
             )
-            proofs.append(m.get("evidence", "") if map_layer else "")
-            paths.append(p)
-            groups.append((p,))
+            proofs.append(
+                m.get("evidence", "") if map_layer and not raw else ""
+            )
+            paths.extend(selection)
+            groups.append(selection)
         if registered:
             if len(registered) > 1 or (
                 kind != "unknown" and kind not in registered
@@ -1617,7 +1676,16 @@ def process(plugin, mode, handoff=()):
             )
             if not 0 <= o["salinity"] <= 45 or o["speed"] <= 0:
                 raise ValueError(_t("塩分0～45、基準音速は正値です。"))
-            xl = multiple or excel.text()
+            # Resolve the actual registered zone before calendar conversion.
+            with w.policy.scope(policies[0]):
+                groups = [
+                    tuple(conversions.convert(
+                        d, path, True, tz, raw_map.isChecked()
+                    ) for path in group) if j in direct else group
+                    for j, group in enumerate(groups)
+                ]
+            paths = [p for group in groups for p in group]
+            xl = multiple or excel.text().strip()
             if selected(waterbox):
                 xl, m = L.original(selected(waterbox))
                 parents.append(m["run_id"])
@@ -1625,6 +1693,23 @@ def process(plugin, mode, handoff=()):
                     raise ValueError(
                         _t("水位表の登録時差と入力時差が異なります。")
                     )
+            else:
+                xl = conversions.water(d, xl, tz, water_map.isChecked())
+            multi_water = isinstance(xl, wm.WaterSet)
+            if conversions.records:
+                kw["conversions"] = conversions
+                for record in conversions.records:
+                    note.append(bi(
+                        "列・単位変換｜{0} → {1}",
+                        "Column and unit conversion｜{0} → {1}",
+                    ).format(record["name"], record["normalized"]))
+            if multi_water or any(len(g) > 1 for g in groups):
+                note.append(bi(
+                    "統合レイヤ｜再利用のため入力のコピーを merged_inputs に保存します。"
+                    "他の列やシートも含む場合があります。共有前に内容を確認してください。",
+                    "Merged layers｜Copies in merged_inputs enable reuse. "
+                    "Check for extra sheets or columns before sharing.",
+                ))
             if depth_u.isEnabled() and depth_u.text().strip():
                 u = num(depth_u)
                 if u < 0:
@@ -1638,10 +1723,10 @@ def process(plugin, mode, handoff=()):
                 ) + f"{u:g} m")
             kw.update(correction=o, water=xl)
             if xl:
-                if multiple and wm.check(xl) != base:
+                if multi_water and wm.check(xl) != base:
                     raise ValueError(_t("高さ基準名が一致しません。"))
                 try:
-                    merged = wm.load(xl, tz) if multiple else None
+                    merged = wm.load(xl, tz) if multi_water else None
                     wi = w.water_info(merged or xl, tz)
                 except wm.Conflict as exc:
                     water_ui.show_conflict(d, exc)
@@ -1651,7 +1736,7 @@ def process(plugin, mode, handoff=()):
                         "{0}\u3000{1}\u3000{2}件\u3000標高{3}\n{4}\u3000間隔"
                         " {5} ～ {6} 秒（長い空白に注意）"
                     ).format(
-                        water_ui.label(xl) if multiple else Path(xl).name,
+                        water_ui.label(xl) if multi_water else Path(xl).name,
                         method.currentText(),
                         wi["rows"],
                         _t("あり") if wi["elevation"] else _t("なし"),
@@ -1676,7 +1761,7 @@ def process(plugin, mode, handoff=()):
 
             if not merged:
                 raise minlod.LimitError(bi(
-                    "水位Excelの「複数…」で自動重み付けを指定してください。",
+                    "水位ファイルの「複数…」で自動重み付けを指定してください。",
                     "Select automatic weighting in Multiple workbooks.",
                 ))
             previews = [
@@ -2036,16 +2121,15 @@ def process(plugin, mode, handoff=()):
                 if hasattr(s, "percent"):
                     task.setProgress(s.percent)
 
-            result = w.run(
-                target,
-                mode,
-                paths,
-                cancel=task.isCanceled,
-                progress=progress,
-                **kw,
-            )
-            task.setProgress(100)
-            return result
+            try:
+                result = w.run(
+                    target, mode, paths, cancel=task.isCanceled,
+                    progress=progress, **kw,
+                )
+                task.setProgress(100)
+                return result
+            finally:
+                conversions.close()
 
         worker.stage = state
         hidden = (
@@ -2102,10 +2186,15 @@ def process(plugin, mode, handoff=()):
 
         d.accept()
         plugin.start(worker, complete)
+        return True
 
     def submit():
+        conversions = input_files.Conversions()
+        queued = False
         try:
-            prepare()
+            queued = prepare(conversions)
+        except input_files.Cancelled:
+            return
         except minlod.LimitError as e:
             QMessageBox.warning(
                 d, bi("検出限界の設定を確認", "Check minLoD"), str(e)
@@ -2114,6 +2203,9 @@ def process(plugin, mode, handoff=()):
             from .support import warn
 
             warn(d, e)
+        finally:
+            if not queued:
+                conversions.close()
 
     go.clicked.connect(submit)
     d.exec()

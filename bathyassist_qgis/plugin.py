@@ -60,7 +60,8 @@ class Plugin:
             (
                 _t("02 水位補正"),
                 [
-                    (_t("生CSVと水位Excelを確認・補正"), "correct"),
+                    (bi("測深・水位を確認して補正",
+                        "Review and correct soundings"), "correct"),
                     (_t("高さ基準を後登録"), "datum"),
                     (
                         bi(
@@ -125,7 +126,10 @@ class Plugin:
                     (_t("横断面図"), "chart"),
                 ],
             ),
-            (_t("07 一括解析"), [(_t("生CSV → 補正 → 面的解析"), "batch")]),
+            (_t("07 一括解析"), [
+                (bi("測深 → 補正 → 面的解析",
+                    "Soundings → correction → area analysis"), "batch"),
+            ]),
             (_t("調査時刻の表示"), "times"),
             (_t("人工デモ"), "demo"),
             (_t("人工デモの差を診断"), "diagnose"),

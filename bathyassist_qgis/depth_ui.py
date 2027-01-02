@@ -362,7 +362,7 @@ def dialog(plugin):
             background = backdrop.value()
             if background:
                 text += "\n" + bi("背景地図", "Basemap") + "  "
-                text += backdrop.layers.currentText() + f"  {background[1]}%"
+                text += backdrop.summary()
                 text += "\n" + background[2]
             if (
                 QMessageBox.question(d, go.text(), text)

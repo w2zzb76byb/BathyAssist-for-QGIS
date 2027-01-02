@@ -11,6 +11,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from . import water_merge as wm
+from .input_files import file_filter
 from .i18n import bi
 
 
@@ -26,7 +27,7 @@ def methods():
 
 
 def label(spec):
-    name = bi("水位Excel {0}件", "{0} water workbooks").format(
+    name = bi("水位ファイル {0}件", "{0} water files").format(
         len(spec.sources)
     )
     if spec.mode:
@@ -89,7 +90,7 @@ def summary(info):
             lines.extend(diagnostics(info))
         lines.append(bi(
             "加重平均　{0} 時刻 ／ {1} ファイル　許容差 {2} m",
-            "Weighted mean at {0} times / {1} workbooks. Tolerance {2} m.",
+            "Weighted mean at {0} times / {1} files. Tolerance {2} m.",
         ).format(
             info["weighted_count"], len(info["sources"]), info["tolerance_m"]
         ))
@@ -133,7 +134,7 @@ def summary(info):
 class Editor(QDialog):
     def __init__(self, parent, initial, datum, single):
         super().__init__(parent)
-        self.setWindowTitle(bi("水位Excelの統合", "Merge water workbooks"))
+        self.setWindowTitle(bi("水位ファイルの統合", "Merge water records"))
         self.setObjectName("waterEditor")
         self.resize(748, 595)
         self.result_set = None
@@ -147,11 +148,11 @@ class Editor(QDialog):
         layout = QVBoxLayout(body)
         layout.setSpacing(4)
         note = QLabel(bi(
-            "同じ観測所のExcelを2件以上選び、各表の高さ基準名を入力します。"
-            "先頭シートの同時刻の水位は、初期設定では完全一致が必要です。",
-            "Choose two or more workbooks from one station. Enter each "
-            "datum. By default, simultaneous readings on the first sheets "
-            "must match exactly.",
+            "同じ観測所の表を2件以上選び、各表の高さ基準名を入力します。"
+            "同時刻の水位は原則完全一致です。テキストの列と単位は実行前に指定します。",
+            "Choose two or more files from one station and enter each "
+            "datum. Simultaneous readings must match by default. "
+            "Confirm text columns and units before running.",
         ))
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -187,7 +188,7 @@ class Editor(QDialog):
         self.grid.setMinimumHeight(133)
         self.grid.setAlternatingRowColors(True)
         self.grid.setHorizontalHeaderLabels([
-            bi("水位Excel", "Workbook"), bi("高さ基準名", "Vertical datum"),
+            bi("水位ファイル", "Water file"), bi("高さ基準名", "Vertical datum"),
             bi("相対重み", "Relative weight"),
             bi("標準不確かさ u（m）", "Standard uncertainty u (m)"),
         ])
@@ -337,7 +338,7 @@ class Editor(QDialog):
 
     def browse(self):
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.windowTitle(), "", "Excel (*.xlsx)"
+            self, self.windowTitle(), "", file_filter(False)
         )
         for path in paths:
             self.add(path, "" if self.paths else self.default)

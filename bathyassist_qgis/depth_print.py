@@ -17,6 +17,7 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor
 from .i18n import bi
 from .presentation import label
+from .map_stack import in_panel_order
 
 
 class LayoutRegistrationError(ValueError):
@@ -56,6 +57,27 @@ def background_layer(layer_id, opacity, credit):
     return layer
 
 
+def background_layers(ids, opacities, credit):
+    """Validate the entire selection before creating or exporting frames."""
+    if isinstance(ids, str):
+        ids, opacities = (ids,), (opacities,)
+    if (not ids or len(ids) != len(opacities) or len(set(ids)) != len(ids)):
+        raise ValueError(bi(
+            "背景ラスターを重複なく選択してください。",
+            "Choose one or more distinct background rasters.",
+        ))
+    tree = QgsProject.instance().layerTreeRoot()
+    result = []
+    for key, opacity in in_panel_order(zip(ids, opacities)):
+        if tree.findLayer(key) is None:
+            raise ValueError(bi(
+                "背景レイヤがありません。選び直してください。",
+                "A background layer is missing. Select it again.",
+            ))
+        result.append((background_layer(key, opacity, credit), opacity))
+    return result
+
+
 def export(folder, meta, added, dpi=240, background=None):
     folder = Path(folder)
     dest = folder / "print"
@@ -72,7 +94,7 @@ def export(folder, meta, added, dpi=240, background=None):
         + meta["id"]
     )
     if background:
-        base = background_layer(*background)
+        bases = background_layers(*background)
         name += bi(" · 背景あり", " · Basemap")
     if (
         (not background and dest.exists())
@@ -142,19 +164,23 @@ def export(folder, meta, added, dpi=240, background=None):
         frame.setBackgroundEnabled(False)
         return frame
 
+    backdrops = []
     if background:
         from qgis.core import QgsCoordinateTransform
 
         # Transform the small survey rectangle, not the global tile extent.
-        to_base = QgsCoordinateTransform(
-            raster.crs(), base.crs(), project.transformContext()
-        )
-        if not base.extent().intersects(to_base.transformBoundingBox(extent)):
-            raise ValueError(
-                bi("背景が測量範囲外です。", "Basemap outside survey.")
+        for base, opacity in reversed(bases):
+            to_base = QgsCoordinateTransform(
+                raster.crs(), base.crs(), project.transformContext()
             )
-        backdrop = map_frame([base])
-        backdrop.setItemOpacity(background[1] / 100)
+            rect = to_base.transformBoundingBox(extent)
+            if not base.extent().intersects(rect):
+                raise ValueError(
+                    bi("背景が測量範囲外です。", "Basemap outside survey.")
+                )
+            backdrop = map_frame([base])
+            backdrop.setItemOpacity(opacity / 100)
+            backdrops.append(backdrop)
     view = map_frame(layers)
     if not background:
         view.setBackgroundEnabled(True)
@@ -295,12 +321,12 @@ def export(folder, meta, added, dpi=240, background=None):
         document = stage / (stem + ".pdf")
         image = exp.renderPageToImage(0, dpi=dpi)
         if (
-            (background and backdrop.renderingErrors())
+            any(m.renderingErrors() for m in backdrops)
             or view.renderingErrors()
             or not image.save(str(png))
             or exp.exportToPdf(str(document), pdf)
             != QgsLayoutExporter.ExportResult.Success
-            or (background and backdrop.renderingErrors())
+            or any(m.renderingErrors() for m in backdrops)
             or view.renderingErrors()
         ):
             raise OSError(

@@ -2,6 +2,7 @@
 No external spreadsheet or ZIP extraction tools."""
 
 import csv
+from decimal import Decimal, InvalidOperation
 import datetime as dt
 import io
 import math
@@ -16,7 +17,7 @@ from .engine import correction19 as c, observations as obs
 LIMIT = 64 * 1024**2
 
 
-def csv_source(path):
+def csv_source(path, delimiter=None):
     path = Path(path)
     if path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as z:
@@ -50,7 +51,106 @@ def csv_source(path):
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = data.decode("cp932")
-    return csv.reader(io.StringIO(text, newline=""), strict=True)
+    if "\x00" in text:
+        raise ValueError(bi(
+            "UTF-8 または CP932 のテキストを選択してください。",
+            "Choose UTF-8 or CP932 text.",
+        ))
+    if delimiter is None:
+        delimiter = {".tsv": "\t", ".txt": "auto"}.get(
+            path.suffix.lower(), ","
+        )
+    if delimiter == "auto":
+        sample = [line for line in text[:65536].splitlines() if line.strip()]
+        marks = ("\t", ";", ",")
+        hits = [sum(mark in line for line in sample) for mark in marks]
+        delimiter = marks[hits.index(max(hits))] if any(hits) else " "
+    if delimiter not in (",", "\t", ";", " "):
+        raise ValueError(bi("区切り文字を確認してください。", "Check delimiter."))
+
+    def records():
+        reader = csv.reader(
+            io.StringIO(text, newline=""), delimiter=delimiter,
+            skipinitialspace=delimiter == " ", strict=True,
+        )
+        try:
+            yield from reader
+        except csv.Error as exc:
+            raise ValueError(bi(
+                "引用符と区切りを確認してください。行 ",
+                "Check quoting or delimiter, line ",
+            ) + str(reader.line_num)) from exc
+
+    return records()
+
+
+def raw_rows(path, sheet, zone, delimiter=None):
+    """Keep numeric spreadsheet timestamps typed until interpretation."""
+    if Path(path).suffix.lower() != ".xlsx":
+        yield from csv_source(path, delimiter)
+        return
+    _, rows = sheet_data(path, sheet, zone)
+    width = 1 + max((max(r) for r in rows.values()), default=-1)
+    for i in range(1, max(rows, default=0) + 1):
+        row = rows.get(i, {})
+        yield [row.get(n, "") for n in range(width)]
+
+
+def _height(value, factor):
+    # Scaling decimal observations using floats can break strict overlap.
+    try:
+        if factor not in (1, 0.01, 0.001):
+            raise ValueError
+        x = Decimal(str(value).strip())
+        if not x.is_finite() or abs(x.adjusted()) > 300:
+            raise ValueError
+        return x * Decimal(str(factor))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(bi(
+            "高さ・水深の数値と単位を確認してください。",
+            "Check heights, depths and units.",
+        )) from exc
+
+
+def _sounding_stamp(row, spec, tz):
+    stamp = row[spec["columns"][4]]
+    if spec["unit"] == "split":
+        a = spec.get("date_column")
+        if a is None or a in spec["columns"]:
+            raise ValueError
+        date = day(row[a])
+        if isinstance(stamp, (int, float)):
+            if not 0 <= stamp < 1:
+                raise ValueError
+            stamp = dt.datetime.combine(date, dt.time()) + dt.timedelta(
+                days=stamp
+            )
+        else:
+            stamp = combined_time(str(date) + " " + stamp.strip(), tz)
+    else:
+        stamp = combined_time(stamp, tz)
+    delta = (stamp.replace(tzinfo=tz) -
+             dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc))
+    return str(round(delta / dt.timedelta(milliseconds=1)))
+
+
+def sounding(row, spec, tz):
+    """The preview and conversion must use the same units and clock."""
+    columns = spec["columns"]
+    unit = spec["unit"]
+    cells = [str(v) for v in row]
+    try:
+        if unit in ("datetime", "split"):
+            cells[columns[4]] = _sounding_stamp(row, spec, tz)
+            unit = "ms"
+        if spec.get("factor", 1) != 1:
+            cells[columns[2]] = str(_height(cells[columns[2]], spec["factor"]))
+    except (IndexError, KeyError, ValueError, TypeError, OverflowError) as exc:
+        raise ValueError(bi(
+            "測深の日時・水深・列を確認してください。",
+            "Check sounding date, time, depth and columns.",
+        )) from exc
+    return obs.canonical(cells, columns, unit)
 
 
 def normalize_csv(path, output, spec, cancel):
@@ -58,19 +158,24 @@ def normalize_csv(path, output, spec, cancel):
     warnings = {}
     issues = {}
     scale = None
+    zone = spec.get("zone", "+09:00")
+    tz = c.parse_timezone(zone)[0]
+    source = raw_rows(
+        path, spec.get("sheet", 0), zone, spec.get("delimiter")
+    )
     with output.open("w", encoding="utf8", newline="") as out:
         writer = csv.writer(out)
-        for n, row in enumerate(csv_source(path), 1):
+        for n, row in enumerate(source, 1):
             if cancel():
                 raise ValueError(bi("中断", "Cancelled"))
-            if n < spec["start"] or not any(v.strip() for v in row):
+            if n < spec["start"] or not any(str(v).strip() for v in row):
                 writer.writerow([])
                 continue
             try:
-                raw, parsed, reason = obs.canonical(row, columns, spec["unit"])
+                raw, parsed, reason = sounding(row, spec, tz)
                 if spec["unit"] == "auto":
                     current = abs(
-                        obs.Decimal(row[columns[4]].strip())
+                        Decimal(str(row[columns[4]]).strip())
                     ) < obs.Decimal("1e11")
                     if scale is not None and scale != current:
                         raise ValueError(
@@ -90,14 +195,51 @@ def normalize_csv(path, output, spec, cancel):
     return dict(invalid_coordinate_rows=warnings, coordinate_issues=issues)
 
 
-def sheet_data(path, sheet, zone):
+def sheet_data(path, sheet, zone, delimiter=None, cancel=lambda: False):
+    path = Path(path)
+    if path.suffix.lower() in (".csv", ".tsv", ".txt"):
+        rows = {}
+        count = 0
+        for i, row in enumerate(csv_source(path, delimiter), 1):
+            if i % 1024 == 1 and cancel():
+                raise ValueError(bi("中断", "Cancelled"))
+            count += len(row)
+            if len(row) > 26 or i > 1000000 or count > 2000000:
+                raise ValueError(bi(
+                    "水位表は26列・100万行・200万セルまでです。",
+                    "Limit: 26 columns, 1 million rows, 2 million cells.",
+                ))
+            if any(cell.strip() for cell in row):
+                rows[i] = {j: v.strip() for j, v in enumerate(row)}
+        return [path.stem], rows
     names, cells = c.read_water_xlsx(
         path, c.parse_timezone(zone)[0], preview_sheet=sheet
     )
     rows = {}
     for name, value in cells.items():
-        rows.setdefault(int(name[1:]), {})[ord(name[0]) - 65] = value
+        n = int(name[1:])
+        if n > 1048576:
+            raise ValueError(bi("シートの行番号が不正です。", "Invalid sheet row."))
+        rows.setdefault(n, {})[ord(name[0]) - 65] = value
     return names, rows
+
+
+def sounding_header(row):
+    """Treat explicit metric labels as depth, but require manual units."""
+    fields = []
+    for value in row:
+        label = unicodedata.normalize("NFKC", value).casefold().strip()
+        if re.fullmatch(
+            r"(?:depth|depth_raw|水深)[ _]*(?:[([] *)?(?:cm|mm|m) *[)\]]?",
+            label,
+        ):
+            label = "depth"
+        if label in ("datetime", "date_time", "date and time", "観測日時"):
+            label = "time"
+        if label in ("水温(°c)", "temperature (°c)"):
+            label = "temperature"
+        fields.append(label)
+    return obs.infer(fields)
 
 
 def _small_height_unit(rows):
@@ -184,7 +326,9 @@ def combined_column(rows, start, cols, tz=None):
 def elevation_header(rows, start, col):
     for n in range(max(1, start - 8), start):
         text = unicodedata.normalize("NFKC", str(rows.get(n, {}).get(col, "")))
-        if re.search(r"水面標高|(?<![a-z])EL[. ]*m(?![a-z])", text, re.I):
+        if re.search(
+            r"水面標高|^標高|elevation|(?<![a-z])EL(?![a-z])", text, re.I
+        ):
             return True
     return False
 
@@ -221,7 +365,11 @@ def suggest(rows, title, tz=None):
                 except (ValueError, TypeError, OverflowError):
                     continue
                 a = fields[0] if mode == "split" else None
-                return n, (a, time, level, None), date
+                el = None
+                if not elevation_header(rows, n, level):
+                    el = next((k for k in keys if k not in fields
+                               and elevation_header(rows, n, k)), None)
+                return n, (a, time, level, el), date
     return 1, (None, None, None, None), date
 
 
@@ -291,7 +439,7 @@ def water_values(rows, spec, cancel=lambda: False):
                 raise ValueError
             last = date, sec
             values = [
-                float(r[k]) * spec["factor"]
+                float(_height(r[k], spec["factor"]))
                 for k in (level, el)
                 if k is not None
             ]
@@ -332,9 +480,17 @@ def write_water(path, values, elevation_only=False):
     rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     parts = "http://schemas.openxmlformats.org/package/2006/relationships"
     mime = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+
+    def part(name):
+        # Stable normalized inputs keep their identities across runs.
+        item = zipfile.ZipInfo(name)
+        item.compress_type = zipfile.ZIP_DEFLATED
+        item.create_system = 3
+        return item
+
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr(
-            "[Content_Types].xml",
+            part("[Content_Types].xml"),
             '<Types xmlns="http://schemas.openxmlformats.org/'
             'package/2006/content-types">\n'
             '<Default Extension="rels" ContentType="application/'
@@ -348,19 +504,19 @@ def write_water(path, values, elevation_only=False):
             f'ContentType="{mime}styles+xml"/></Types>',
         )
         z.writestr(
-            "_rels/.rels",
+            part("_rels/.rels"),
             f'<Relationships xmlns="{parts}">'
             f'<Relationship Id="rId1" Type="{rel}/officeDocument" '
             'Target="xl/workbook.xml"/></Relationships>',
         )
         z.writestr(
-            "xl/workbook.xml",
+            part("xl/workbook.xml"),
             f'<workbook xmlns="{ns}" xmlns:r="{rel}">'
             '<sheets><sheet name="Water" sheetId="1" r:id="rId1"/>'
             "</sheets></workbook>",
         )
         z.writestr(
-            "xl/_rels/workbook.xml.rels",
+            part("xl/_rels/workbook.xml.rels"),
             f'<Relationships xmlns="{parts}">'
             f'<Relationship Id="rId1" Type="{rel}/worksheet" '
             'Target="worksheets/sheet1.xml"/>'
@@ -368,7 +524,7 @@ def write_water(path, values, elevation_only=False):
             'Target="styles.xml"/></Relationships>',
         )
         z.writestr(
-            "xl/styles.xml",
+            part("xl/styles.xml"),
             f'<styleSheet xmlns="{ns}">'
             '<fonts count="1"><font><sz val="11"/>'
             '<name val="Calibri"/></font></fonts>\n'
@@ -386,7 +542,7 @@ def write_water(path, values, elevation_only=False):
             '<cellStyles count="1"><cellStyle name="Normal" xfId="0" '
             'builtinId="0"/></cellStyles></styleSheet>',
         )
-        with z.open("xl/worksheets/sheet1.xml", "w") as f:
+        with z.open(part("xl/worksheets/sheet1.xml"), "w") as f:
             f.write(
                 (
                     f'<worksheet xmlns="{ns}"><cols>'
@@ -424,8 +580,10 @@ def write_water(path, values, elevation_only=False):
 
 def normalize(path, output, spec, zone, cancel):
     if spec["type"] == "csv":
-        return normalize_csv(path, output, spec, cancel)
-    names, rows = sheet_data(path, spec["sheet"], zone)
+        return normalize_csv(path, output, dict(spec, zone=zone), cancel)
+    names, rows = sheet_data(
+        path, spec.get("sheet", 0), zone, spec.get("delimiter"), cancel
+    )
     values = water_values(rows, dict(spec, zone=zone), cancel)
     write_water(output, values, spec.get("level_is_el", False))
-    return dict(sheet_name=names[spec["sheet"]], rows=len(values))
+    return dict(sheet_name=names[spec.get("sheet", 0)], rows=len(values))

@@ -1,8 +1,12 @@
 # BathyAssist for QGIS
 
-**Experimental 0.22.0-dev5**　Development build for testing. No DOI assigned. 動作確認用の開発版です。
+**Experimental 0.22.0-dev6**　Development build for testing. No DOI assigned. 動作確認用の開発版です。
 
 Contact　ryuna.abe.dev@gmail.com
+
+**dev6**　測深・水位で CSV、TSV、TXT、XLSX の混在に対応しました。02・07 で統合した読み取り専用の水位表と生測深点はレイヤパネルから確認でき、次回の入力にも使えます。03・05・06 の背景地図は、1枚選ぶと追加欄が現れ、QGIS のレイヤパネルの順で重なります。[使い方と保存時の注意](bathyassist_qgis/README_JA.md)
+
+**dev6**　Mix sounding and gauge files, reuse merged inputs and stack project backgrounds in panel order with per-layer opacity. Review copied files before sharing a run directory. [Guide](bathyassist_qgis/README_EN.md)
 
 **dev5**　01・03・04 の「XYZ…」から補正済みの CSV・TSV・XYZ・TXT・Excel を読み込みます。水平座標系、列の順序、底面標高または符号付き水深、Z 単位を指定できます。変換先を選んで座標 CSV を保存できます。鉛直基準は変換しません。
 
@@ -24,7 +28,7 @@ Contact　ryuna.abe.dev@gmail.com
 
 Open About BathyAssist for the user guide and GitHub Issues. Copy environment copies only the OS family and software versions. Nothing is submitted automatically. Keep field data, locations and personal information out of public issues.
 
-**0.22.0-dev5 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·　[日本語の操作ガイド](bathyassist_qgis/README_JA.md) · [English user guide](bathyassist_qgis/README_EN.md) · [Changelog](CHANGELOG.md) · [Release checks / 更新と検証](RELEASE.md)
+**0.22.0-dev6 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·　[日本語の操作ガイド](bathyassist_qgis/README_JA.md) · [English user guide](bathyassist_qgis/README_EN.md) · [Changelog](CHANGELOG.md) · [Release checks / 更新と検証](RELEASE.md)
 
 横断面の集計版ZIPは、位置・日時・測線名を除いた比較表と条件を作ります。通常保存を維持し、ZIP作成は初期状態でオフです。反復比較では片方のコロンだけを入力しても時刻を認識します。
 
@@ -69,7 +73,7 @@ Check usage rights and enter the background credit before PNG export. The save d
 
 ### 地図を見ながら計画条件を比較
 
-「05 横断面解析 → 計画測線の人工デモ」または元候補から「計画条件で比較」を開きます。左の「背景・測点・寸法」で背景地図をオンにし、プロジェクトに登録したレイヤを1つ選びます。背景は最初はオフです。透明度0%は元の濃さ、100%は非表示です。オンライン地図では配信元に表示範囲が伝わります。提供元の利用条件・出典表示を確認してください。デモ座標は架空で、実際の川とは対応しません。
+「05 横断面解析 → 計画測線の人工デモ」または元候補から「計画条件で比較」を開きます。「背景・測点・寸法」で「背景地図」（初期設定はオフ）にチェックを入れ、登録済みのレイヤを選びます。ほかに候補があれば「＋ 背景を追加（任意）」が現れます。QGISのレイヤパネルで上にあるものほど手前です。1枚なら「全体の透明度」で調整します（0%は元の濃さ、100%は非表示）。複数枚なら下の画像が透けるように、初期設定では一番下を不透明度100%、その上の各層を70%にします。個別に変えた値はダイアログを閉じるまでレイヤごとに保持します。PNG保存時は選んだ背景全ての出典を合わせて160字以内で入力します。オンライン地図では配信元に表示範囲が伝わります。提供元の利用条件・出典表示を確認してください。デモ座標は架空で、実際の川とは対応しません。
 
 測点レイヤは複数選べます。今版で検出した候補と同じ原本の測点レイヤがあれば自動選択します。旧版・再読込時は空の一時レイヤを避け、測点レイヤを選び直してください。表示中の点は採否判定前で、計算対象を指定する機能ではありません。測線間隔は平行な計画測線の軸の垂直距離、測線長は計画測線の端点間距離です。値の単位は m。計画測線（調整後）をオフにすると寸法と抽出帯も消えます。混雑時は下表で数値を確認します。表の行を選ぶと対応する測線が赤紫になります。地図上でホイール拡大縮小、左ドラッグ移動、全体表示が使えます。
 
@@ -77,7 +81,7 @@ Check usage rights and enter the background credit before PNG export. The save d
 
 ### Interactive plan preview
 
-Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab choose a project background (off by default), transparency (0% original, 100% hidden) and sounding layers. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
+Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab, enable **Background** (off by default) and choose a project layer. If another layer is available, **+ Add background (optional)** appears. The top entry in the QGIS Layers panel draws in front. The transparency slider affects the entire stack (0% original, 100% hidden). With multiple layers the bottom starts at 100% opacity and upper layers at 70% so the lower image shows through. Each manual opacity setting stays with its layer until you close the dialog. Credit all backgrounds in the PNG credit field (160 characters total). Choose sounding layers separately. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
 
 New detections can select matching candidate points by survey hash. Recheck point layers after reopening or upgrading. Overlay points are unfiltered, not the profile sample. Dimensions in metres show perpendicular spacing between parallel proposals and endpoint length. Turning off Plan hides dimensions and bands. Use the table when labels cannot fit. Select a row to highlight the corresponding line in magenta. Scroll to zoom, drag to pan and use Fit all to reset. Display controls affect the preview only and reset on reopening. Recalculate after editing planning constraints.
 
@@ -100,11 +104,11 @@ Choose **05 → Survey plan demo** to compare spacing, length and sampling half-
 
 [![DOI for all versions · 10.5281/zenodo.25487360](https://zenodo.org/badge/DOI/10.5281/zenodo.25487360.svg)](https://doi.org/10.5281/zenodo.25487360)
 
-**0.22.0-dev5**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
+**0.22.0-dev6**　01で生測深点を登録 → 03で生測深点を選択 → 地点を確認して作図。水位記録は不要。未補正の図には観測中の水位変動が含まれます。補正水深が必要な場合は02を先に実行します。
 
 Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted. Changing water levels affect raw depths. Use 02 first for corrected maps.
 
-> **0.22.0-dev5 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) · — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
+> **0.22.0-dev6 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) · — Same plugin ID as BathyAssist 0.15.3 and 0.11.0. Use a fresh QGIS profile, a new project and an empty output folder. Keep the original project, source observations and previous installer. Re-import data for this release. Existing layers, settings and saved runs are not automatically migrated.
 >
 > **0.15.3、0.11.0 と同じIDの実験版** — 新しいQGISプロファイル・プロジェクト・空の出力先を使ってください。旧プロジェクト、観測原本、旧インストーラーは保管し、原本から再登録します。旧レイヤや設定、解析結果の自動移行には対応していません。
 
@@ -137,7 +141,7 @@ Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted
 ## 06で背景地図付きの4分割図も保存する
 
 1. 利用できる背景画像を位置情報付きラスターとしてQGISに登録します。初期設定では背景を出力しません。
-2. 06の4分割図で「背景地図付きも保存」をオンにしてレイヤ、不透明度、出典を指定します。派生図では先に「派生4分割図も作成」をオンにします。地図の利用・転載条件を確認してください。既存のオンラインレイヤは描画時に通信することがあります。
+2. 06の4分割図で「背景地図付きも保存」をオンにします。派生図では先に「派生4分割図も作成」をオンにします。1枚選ぶと、ほかに候補があれば次の選択欄が現れます。QGISのレイヤパネルで上にあるものが手前です。例えば航空写真を下にして不透明度100%、その上に標高のGeoTIFFを置いて50%にします。初期値は各70%です。選択を変えると出典欄が空になるので、最後に全ての出典を合わせて110字以内で入力してください。地図の利用・転載条件を確認してください。既存のオンラインレイヤは描画時に通信することがあります。
 3. 通常版の保存後、同じフォルダに末尾が _basemap のPNGとPDFを作ります。背景版は4面とも中心を保ち、表示範囲の幅と高さを通常の1.2倍にします。背景は位置の参考です。解析範囲と計算値は変わりません。保存通知で開く図を選べます。書き出し後に出典と描画範囲、欠けの有無を確認してください。
 
 ## Which map in 03?
@@ -148,12 +152,12 @@ Raw area survey → 03 for an uncorrected depth map. Choose a site when prompted
 
 ## Optional basemap in 06
 
-Add a georeferenced raster to QGIS. Select “Also save with basemap” on the four-panel form, then choose the raster, opacity and credit. For derived maps, enable four panels first. Check reuse terms. Existing online layers may make requests when rendered. The default is off.
+Add georeferenced rasters to QGIS. Select “Also save with basemap” on the four-panel form. For derived maps, enable four panels first. Choose a raster. Another row appears if more are available. Layers higher in the QGIS Layers panel draw in front. For example, place an elevation GeoTIFF at 50% opacity above an aerial photo at 100%. Each raster starts at 70%. Changing the selection clears the credit field. Enter the combined credit last (110 characters total). Check reuse terms. Existing online layers may make requests when rendered. The default is off.
 
 Standard files are saved first. Additional PNG and PDF copies ending in _basemap use the same centre across all four panels, with the width and height of the view enlarged by 20% for context. Results and analysis extent stay unchanged. Choose a version from the notification. Check the credit and coverage in the exported files.
 
 
-**0.22.0-dev5 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·
+**0.22.0-dev6 · Experimental**　[Archive DOI / 旧版 0.21.0 のDOI](https://doi.org/10.5281/zenodo.25707278) ·
 
 Author: Ryuna Abe  
 Development assistance: ChatGPT (OpenAI)
@@ -184,7 +188,7 @@ In 05, corrected profile heights marked for review or lacking quality clearance 
 
 ## Try the example / 人工デモ
 
-1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.22.0-dev5.zip**. Keep earlier projects and run folders intact. Restart QGIS.
+1. In QGIS, choose **Plugins → Manage and Install Plugins → Install from ZIP**. Select the installer **BathyAssist_for_QGIS_v0.22.0-dev6.zip**. Keep earlier projects and run folders intact. Restart QGIS.
 2. Choose **BathyAssist → Synthetic demo** and a writable folder. Inspect the raster and the shared area. The bundled example contains simulated observations.
 3. Choose **06 Create outputs → Four-panel map, PNG and PDF**. Select the change layer. Check the legend and both saved figures.
 
@@ -194,9 +198,9 @@ The QGIS application language selects the interface and new figures. BathyAssist
 
 ## XLSX safety / 水位表の読み込み
 
-Use the 0.22.0-dev5 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
+Use the 0.22.0-dev6 installer for water workbooks. BathyAssist reads the first or explicitly selected internal worksheet with QGIS Qt and rejects DTDs, external worksheet targets and oversized XML. The guides give the limits. Versions through 0.8-alpha use an older XML reader. Avoid opening untrusted workbooks with older releases.
 
-水位表の読み込みには0.22.0-dev5を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
+水位表の読み込みには0.22.0-dev6を使ってください。QGIS付属のQtでブック内の先頭シートまたは列割当で選択したシートを読みます。外部シート参照、DTDや上限を超えるXMLがある場合は停止します。旧版で入手元の不明な水位表を開かないでください。
 
 ## Interpretation / 読み方
 
@@ -233,7 +237,7 @@ Use only synthetic data in issue reports. Include the version, reproducible step
 
 不具合報告は人工データの再現手順と環境情報を中心にしてください。実測データ・位置・画面写真・パス・詳細ログ・確認者情報は公開しないでください。個別対応や保守期間の保証はありません。
 
-### Survey times in 0.22.0-dev5
+### Survey times in 0.22.0-dev6
 Same-day surveys automatically show local time ranges in layer names and figures. For other dates and single surveys, use the survey time menu to enable each separately. Confirm settings to refresh recognised automatic names. Re-export existing figures. Same-day comparisons require complete, strictly ordered time ranges. Sample filenames use ASCII.
 
 ### 地点ごとに作図する
@@ -246,18 +250,18 @@ Same-day surveys automatically show local time ranges in layer names and figures
 
 Column hints show common integer parts from up to 4096 rows, skipping zero, missing values and -9999. Verify assignments. Zoom alone retains all sites. In 01 choose a single-site copy and destination to use only located rows at that site. The hidden original retains all rows. Reopen zoom to restore all sites. Saved files remain. In 03 set a destination before drawing the boundary.
 
-### 0.22.0-dev5 の操作
+### 0.22.0-dev6 の操作
 
 - 01「列を選んで取り込む」で、Excelの日付と時刻が同じ列にある場合は「日付列」を空欄にし「時刻または日時」にその列を指定します。日付列と同じ列を指定しても構いません。シート、開始・終了行、先頭と末尾の日時、単位を確認してください。時刻だけの場合は開始日が必要です。1904日付システムは対象外です。
 - 列見出しに EL.m や水面標高がある場合、ELとして使う設定を提案します。実際の水面標高ならチェックし、水面標高の別列は「—」にします。ELはミリ秒単位、相対水位は秒単位です。日時一体型の相対水位では秒境界から1ミリ秒以内のずれを丸め、より大きい端数は停止します。高さ基準の根拠は別途確認します。
-- 03のA4出力で「背景地図付きも保存」をオンにし、プロジェクトの背景ラスターを選び、不透明度と出典を指定します。先に通常版を保存し、print/depth_basemap.pdf と同名PNGを追加します。オンライン地図は選択したレイヤの提供先にQGISから通信する場合があります。利用・転載条件と必要な出典表記を確認し、タイルの空白・欠落がないか目視してください。背景は測量位置を補正しません。
+- 03のA4出力で「背景地図付きも保存」をオンにし、背景ラスターを選びます。06と同じく、追加欄から複数枚を選べます。QGISのレイヤパネルの順で上ほど手前になります。各レイヤの不透明度を調整し、最後に全ての出典を合わせて110字以内で入力します。先に通常版を保存し、print/depth_basemap.pdf と同名PNGを追加します。オンライン地図は選択したレイヤの提供先にQGISから通信する場合があります。利用・転載条件と必要な出典表記を確認し、タイルの空白・欠落がないか目視してください。背景は測量位置を補正しません。
 - 面比較ではメッセージバーに工程、進捗、経過時間を表示します。割合は工程ごとの目安で、残り時間の予測ではありません。格子保存後の索引作成中は中断の反映が遅れる場合があります。
 - 05の暫定比較では両日を表示して「堆積・侵食（参考表示）」を選択できます。色面は共通の連続支持区間の高低差です。高さ基準の差も色に反映されるため、堆積・侵食の確定や断面積算定には使えません。
 
-### Working with 0.22.0-dev5
+### Working with 0.22.0-dev6
 
 - In 01 choose one timestamp column and leave Date empty or select the same column. Check bounds, date, units and time zone. Times alone still require a start date. EL.m headings suggest using the level as elevation. Verify this before importing. EL keeps milliseconds. Combined timestamps for relative levels must be within 1 ms of a whole second. The 1904 date system remains unsupported.
-- In 03 enable A4 and the optional basemap. Select an existing raster, opacity and credit. Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
+- In 03 enable A4 and the optional basemap. Select one or more project rasters as in 06. The top layer in the QGIS Layers panel draws in front. Set opacity for each, then enter the combined credit (110 characters total). Ordinary files are saved first, followed by print/depth_basemap.pdf and the corresponding PNG. Online layers can request tiles from their provider. Check reuse permissions, credits and missing tiles.
 - Area calculations show stage, approximate progress and elapsed time. Indexing may delay cancellation.
 - In 05 turn on preview shading with both dates visible. Datum offsets may mimic changes. Preview figures remain for review only, without area totals.
 

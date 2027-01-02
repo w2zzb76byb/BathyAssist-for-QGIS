@@ -502,7 +502,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.22.0-dev5",
+        plugin_version="0.22.0-dev6",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",

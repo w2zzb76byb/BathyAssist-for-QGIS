@@ -1,4 +1,4 @@
-"""Select sounding CSVs in the correction and batch forms."""
+"""Select sounding files in the correction and batch forms."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +10,7 @@ from qgis.PyQt.QtWidgets import (
     QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
+from .input_files import extensions, file_filter
 from .i18n import bi
 
 
@@ -20,9 +21,9 @@ class Selection:
 
     def label(self):
         return (
-            bi("測深CSV {0}件を個別保存", "{0} separate surveys")
+            bi("測深ファイル {0}件を個別保存", "{0} separate surveys")
             if self.individual
-            else bi("測深CSV {0}件を1調査に統合", "{0} CSVs as one survey")
+            else bi("測深ファイル {0}件を1調査に統合", "{0} files as one survey")
         ).format(len(self.paths))
 
     def groups(self):
@@ -33,10 +34,10 @@ class Selection:
 
 def summary(audit):
     return bi(
-        "測深CSVの統合｜{source_count}件から1調査。"
+        "測深ファイルの統合｜{source_count}件から1調査。"
         "ファイル間の同一重複を{duplicate_rows}行除外。"
         "軌跡は{segment_count}区間。",
-        "Merged survey｜{source_count} CSVs. Removed {duplicate_rows} "
+        "Merged survey｜{source_count} files. Removed {duplicate_rows} "
         "matching rows across files. Track segments {segment_count}.",
     ).format(**audit)
 
@@ -44,13 +45,13 @@ def summary(audit):
 def shared(count, water):
     if water:
         return bi(
-            "個別保存｜測深CSV {0}件を別々の調査として保存します。"
+            "個別保存｜測深ファイル {0}件を別々の調査として保存します。"
             "全件で同じ水位観測所・基準水面・時差・補正条件を使います。",
             "Separate surveys｜Save {0} surveys separately with one gauge, "
             "a shared reference surface, UTC offset and correction settings.",
         ).format(count)
     return bi(
-        "個別保存｜測深CSV {0}件に共通の時差で時刻整形のみ実行します。",
+        "個別保存｜測深ファイル {0}件に共通の時差で時刻整形のみ実行します。",
         "Separate surveys｜Format times for {0} surveys using the same "
         "UTC offset. No water correction.",
     ).format(count)
@@ -62,7 +63,7 @@ class Editor(QDialog):
     def __init__(self, parent, initial=(), individual=True,
                  allow_both=True, occupied=False):
         super().__init__(parent)
-        self.setWindowTitle(bi("測深CSVの選択", "Select sounding CSVs"))
+        self.setWindowTitle(bi("測深ファイルの選択", "Select sounding files"))
         self.setObjectName("surveyEditor")
         self.resize(690, 455)
         self.paths = []
@@ -88,7 +89,7 @@ class Editor(QDialog):
         bar = QHBoxLayout()
         layout.addLayout(bar)
         for label, action in [
-            (bi("CSVを追加…", "Add CSVs…"), self.browse),
+            (bi("ファイルを追加…", "Add files…"), self.browse),
             (bi("選択行を削除", "Remove selected"), self.remove),
             (bi("すべて外す", "Clear all"), self.clear),
         ]:
@@ -98,7 +99,7 @@ class Editor(QDialog):
             bar.addWidget(button)
         self.grid = QTableWidget(0, 2)
         self.grid.setHorizontalHeaderLabels(
-            [bi("測深CSV", "Sounding CSV"), bi("フォルダ", "Folder")]
+            [bi("測深ファイル", "Sounding file"), bi("フォルダ", "Folder")]
         )
         self.grid.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
@@ -113,7 +114,7 @@ class Editor(QDialog):
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
         self.confirmed = QCheckBox(bi(
-            "同じ調査・機器・時差・補正条件で記録した測深CSVと確認した",
+            "同じ調査・機器・時差・補正条件で記録した測深ファイルと確認した",
             "I checked the survey, instrument, UTC offset and settings match.",
         ))
         layout.addWidget(self.confirmed)
@@ -161,7 +162,7 @@ class Editor(QDialog):
             )
         )
         self.info.setText(bi(
-            "選択 {0} 件。1件なら通常のCSV入力に戻り、0件なら解除します。",
+            "選択 {0} 件。1件なら通常の入力に戻り、0件なら解除します。",
             "{0} selected. One file restores single input. Zero clears it.",
         ).format(len(self.paths)))
 
@@ -178,7 +179,7 @@ class Editor(QDialog):
 
     def browse(self):
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.windowTitle(), "", "CSV (*.csv *.CSV)"
+            self, self.windowTitle(), "", file_filter(True)
         )
         for path in paths:
             self.add(path)
@@ -204,9 +205,10 @@ class Editor(QDialog):
             ))
             return
         for path in self.paths:
-            if path.suffix.lower() != ".csv" or not path.is_file():
+            if (path.suffix.lower() not in extensions(True)
+                    or not path.is_file()):
                 self.error.setText(bi(
-                    "CSVを選び直してください　", "Check this CSV  "
+                    "ファイルを選び直してください　", "Check this file  "
                 ) + path.name)
                 return
         if (len(self.paths) > 1 and not self.individual

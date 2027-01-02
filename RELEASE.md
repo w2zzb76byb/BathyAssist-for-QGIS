@@ -1,6 +1,12 @@
-# BathyAssist for QGIS 0.22.0-dev5
+# BathyAssist for QGIS 0.22.0-dev6
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
+
+## Mixed inputs and multi-layer maps
+
+Test both locales in a separate profile. Combine split WGS84 soundings (CSV, XLSX, TSV) with matching water records (XLSX, CSV, TSV). Verify exact duplicate removal, rejection of conflicting readings and the explicit weighting path. Save and reopen the project. Repeat 02 with both merged layers and compare the corrected rows. In 07 reload a merged survey for each slot. Check that a missing component blocks reuse. Preserve the full run directory privately.
+
+In 03 and 06 use overlapping project rasters. Pick the lower layer first, add the upper layer and adjust its opacity. Check the combined attribution, PNG, PDF and absence of backgrounds when disabled. Repeat in the 05 preview and PNG. Check deletion handling, scaling at 150% and layer order. Re-test on QGIS 4 for Windows before distributing a release.
 
 ## XYZ and horizontal CRS smoke test
 

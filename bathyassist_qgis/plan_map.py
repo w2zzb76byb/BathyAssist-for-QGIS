@@ -19,7 +19,7 @@ from qgis.core import (
     QgsVectorLayer,
 )
 from qgis.PyQt.QtCore import Qt, QPointF, QRectF, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QColor, QPainter, QPen, QPolygonF
+from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import QWidget
 
 from .i18n import bi
@@ -123,6 +123,8 @@ class Sketch(QWidget):
         self.point_keys = []
         self.points = []
         self.base_key = None
+        self.pending = []
+        self.composite = None
         self.opacity = 0.65
         self.image = self.job = self.cache = None
         self.center = np.zeros(2)
@@ -137,8 +139,13 @@ class Sketch(QWidget):
         QgsProject.instance().layersWillBeRemoved.connect(self.removing)
         self.dims_drawn = []
 
+    def backgrounds(self):
+        if isinstance(self.base_key, str):
+            return [(self.base_key, 100)]
+        return self.base_key or ()
+
     def removing(self, keys):
-        if self.base_key in keys or any(
+        if any(k in keys for k, _ in self.backgrounds()) or any(
             k in keys for k, _ in self.point_keys
         ):
             self.points = []
@@ -147,6 +154,8 @@ class Sketch(QWidget):
 
     def cancel(self):
         self.timer.stop()
+        self.pending.clear()
+        self.composite = None
         job, self.job = self.job, None
         if job is not None:
             job.cancelWithoutBlocking()
@@ -351,41 +360,50 @@ class Sketch(QWidget):
 
     def render_map(self, rect):
         project = QgsProject.instance()
-        layer = project.mapLayer(self.base_key)
         failed = bi("背景を描画できません", "Cannot render background")
-        if layer is None or not layer.isValid():
-            self.map_info = failed
-            return
         try:
-            transform = QgsCoordinateTransform(
-                self.crs, layer.crs(), project
-            )
-            if not transform.transformBoundingBox(rect).intersects(
-                layer.extent()
-            ):
-                self.map_info = bi("背景の範囲外", "Outside map extent")
-                return
-            settings = QgsMapSettings()
-            settings.setTransformContext(project.transformContext())
-            settings.setDestinationCrs(self.crs)
-            settings.setLayers([layer])
-            settings.setBackgroundColor(QColor(0, 0, 0, 0))
-            settings.setOutputSize(self.size())
-            settings.setExtent(rect)
-            settings.setFlag(Qgis.MapSettingsFlag.DrawSelection, False)
-            if not settings.hasValidSettings():
-                self.map_info = failed
-                return
-            job = QgsMapRendererParallelJob(settings)
-            # Retain a cancelled job beyond the dialog, until workers exit.
-            job.setParent(QgsApplication.instance())
-            job.finished.connect(self.map_finished)
-            job.finished.connect(job.deleteLater)
-            self.job = job
-            self.map_info = bi("背景を描画中…", "Rendering…")
-            job.start()
+            queue = []
+            for key, percent in self.backgrounds():
+                layer = project.mapLayer(key)
+                if layer is None or not layer.isValid():
+                    self.map_info = failed
+                    return
+                transform = QgsCoordinateTransform(
+                    self.crs, layer.crs(), project
+                )
+                if not transform.transformBoundingBox(rect).intersects(
+                    layer.extent()
+                ):
+                    self.map_info = bi("背景の範囲外", "Outside map extent")
+                    return
+                settings = QgsMapSettings()
+                settings.setTransformContext(project.transformContext())
+                settings.setDestinationCrs(self.crs)
+                settings.setLayers([layer])
+                settings.setBackgroundColor(QColor(0, 0, 0, 0))
+                settings.setOutputSize(self.size())
+                settings.setExtent(rect)
+                settings.setFlag(Qgis.MapSettingsFlag.DrawSelection, False)
+                if not settings.hasValidSettings():
+                    self.map_info = failed
+                    return
+                queue.append((settings, percent))
+            self.pending = queue
+            self.composite = None
+            self.render_next()
         except (RuntimeError, ValueError, QgsCsException):
             self.map_info = failed
+
+    def render_next(self):
+        # Draw back to front without changing project styles or opacity.
+        settings, self.layer_percent = self.pending.pop()
+        job = QgsMapRendererParallelJob(settings)
+        job.setParent(QgsApplication.instance())
+        job.finished.connect(self.map_finished)
+        job.finished.connect(job.deleteLater)
+        self.job = job
+        self.map_info = bi("背景を描画中…", "Rendering…")
+        job.start()
 
     def map_finished(self):
         job = self.sender()
@@ -393,13 +411,33 @@ class Sketch(QWidget):
             return
         self.job = None
         image = job.renderedImage()
-        self.cache = None
-        if job.errors() or image.isNull():
-            self.map_info = bi("背景読込エラー", "Map failed")
-        else:
-            self.image = image
-            self.cache = (self.base_key, self.extent(), image)
+        try:
+            if job.errors() or image.isNull():
+                raise ValueError("render failed")
+            if self.composite is None:
+                self.composite = QImage(
+                    image.size(), QImage.Format.Format_ARGB32_Premultiplied
+                )
+                self.composite.fill(0)
+            if self.composite.isNull():
+                raise ValueError("cannot allocate preview")
+            painter = QPainter(self.composite)
+            try:
+                painter.setOpacity(self.layer_percent / 100.0)
+                painter.drawImage(0, 0, image)
+            finally:
+                painter.end()
+            if self.pending:
+                self.render_next()
+                return
+            self.image = self.composite
+            self.cache = (self.base_key, self.extent(), self.image)
             self.map_info = ""
+        except (RuntimeError, ValueError, QgsCsException):
+            self.cache = None
+            self.pending.clear()
+            self.map_info = bi("背景読込エラー", "Map failed")
+        self.composite = None
         self.describe()
         self.update()
 

@@ -350,6 +350,12 @@ def load_survey(path, mode="line", name=None, tz=JST):
         )
     # First occurrence, including duplicate non-coordinate column names.
     columns = {k: header.index(k) for k in set(header)} if corrected else {}
+    # Merged raw snapshots retain the same segment IDs as corrected rows.
+    segment_col = columns.get("track_segment_id")
+    if has_header and not corrected and {
+        "track_segment_id", "survey_source_id", "source_csv_row"
+    }.issubset(header):
+        segment_col = header.index("track_segment_id")
     indices = tuple(mapping[k] for k in (
         "lat", "lon", "depth", "temp", "time", "bed"
     ))
@@ -432,16 +438,19 @@ def load_survey(path, mode="line", name=None, tz=JST):
                     references.add(float(cell("reference_level_m")))
                 except ValueError:
                     raise ValueError(_t("基準水位が不正です。"))
-            if "track_segment_id" in columns:
-                segment = int(cell("track_segment_id"))
-                if not 0 < segment <= 2**63 - 1:
-                    raise ValueError(_t("source_row が不正です。"))
-                segments.append(segment)
             if "source_row" in header:
                 try:
                     line_no = int(cell("source_row"))
                 except ValueError:
                     raise ValueError(_t("source_row が不正です。"))
+        if segment_col is not None:
+            try:
+                segment = int(r[segment_col])
+                if not 0 < segment <= 2**63 - 1:
+                    raise ValueError
+            except (ValueError, IndexError) as exc:
+                raise ValueError(_t("source_row が不正です。")) from exc
+            segments.append(segment)
         data.append(vals)
         source_rows.append(line_no)
     if not data:

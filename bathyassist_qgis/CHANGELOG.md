@@ -1,5 +1,10 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev6 · Experimental
+
+- 測深と水位の異なる形式をまとめて読み込み、統合水位表と生測深点をレイヤとして再利用できます。03・05・06 の背景は QGIS レイヤパネルの順で重なります。
+- Map mixed CSV, TSV, TXT and XLSX inputs in 01, 02 and 07. Save reusable, verified merged layers. In 03, 05 and 06 select one or more backgrounds with individual opacity in project panel order.
+
 ## 0.22.0-dev5 · Experimental
 
 - 01・03・04 に補正済み XYZ 表の列割当と水平座標変換を追加しました。標高、正・負の水深、Z 単位、基準水面を指定できます。水位補正なしで面解析・貯水容量計算を行えます。鉛直基準は変換しません。

@@ -20,6 +20,9 @@ from qgis.PyQt.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
     QMessageBox,
+    QRadioButton,
+    QScrollArea,
+    QWidget,
 )
 from . import forms, workflow as w, layers, support, import_tools as io
 from .i18n import bi
@@ -49,53 +52,108 @@ def combo(items):
 
 def dialog(plugin):
     win = plugin.iface.mainWindow()
-    name = QFileDialog.getOpenFileName(
-        win,
-        bi("測深CSV・ZIP または 水位XLSX", "Soundings CSV/ZIP or water XLSX"),
-        "",
-        "CSV / ZIP / Excel (*.csv *.zip *.xlsx)",
-    )[0]
+    from .input_files import file_filter
+
+    options = "*.csv *.tsv *.txt *.xlsx *.zip *.CSV *.TSV *.TXT *.XLSX *.ZIP"
+    water_filter = file_filter(False)
+    sonar_filter = file_filter(True)
+    name, selected = QFileDialog.getOpenFileName(
+        win, bi("測深・水位データ", "Soundings or water data"), "",
+        "CSV / TSV / TXT / XLSX / ZIP (" + options + ");;"
+        + sonar_filter + ";;" + water_filter,
+    )
     if not name:
         return
     path = Path(name)
-    raw = path.suffix.lower() != ".xlsx"
+    raw = (
+        selected == sonar_filter
+        or (selected != water_filter and path.suffix.lower() != ".xlsx")
+    )
+    while True:
+        result = _mapping(win, path, raw, "+09:00", plugin)
+        if result != "switch":
+            return
+        raw = not raw
+
+
+def choose_mapping(parent, path, raw, zone):
+    """Confirm a format without registering a layer or changing the job."""
+    return _mapping(parent, Path(path), raw, zone, None)
+
+
+def _mapping(win, path, raw, initial_zone, plugin):
     expected = w.sha(path)
+    result = []
     d = QDialog(win)
-    d.resize(740, 620)
+    d.resize(760, 690)
+    title = bi("測深", "Soundings") if raw else bi("水位", "Water")
     d.setWindowTitle(
         bi("列を選んで取り込む", "Import with column mapping")
-        + " | "
-        + path.name
+        + " | " + title + " | " + path.name
     )
     layout = QVBoxLayout(d)
+    head = QHBoxLayout()
+    head.addWidget(QLabel(bi("データ種別　", "Input: ") + title))
+    head.addStretch(1)
+    layout.addLayout(head)
+    suffix = path.suffix.lower()
+    if plugin is not None and suffix != ".zip":
+        switch = QPushButton(
+            bi("水位データに切替", "Switch to water") if raw else
+            bi("測深データに切替", "Switch to soundings")
+        )
+        switch.setObjectName("switchInputType")
+        switch.clicked.connect(lambda: d.done(2))
+        head.addWidget(switch)
     preview = QTableWidget()
     preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    layout.addWidget(preview, 1)
-    form = QFormLayout()
-    layout.addLayout(form)
-    zone = QLineEdit("+09:00")
+    preview.setMinimumHeight(130)
+    layout.addWidget(preview, 2)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    panel = QWidget()
+    form = QFormLayout(panel)
+    scroll.setWidget(panel)
+    layout.addWidget(scroll, 4)
+    zone = QLineEdit(initial_zone)
+    zone.setReadOnly(plugin is None)
     form.addRow(bi("現地時差", "UTC offset"), zone)
+    sheet = None
+    delimiter = None
+    if suffix == ".xlsx":
+        names, _ = io.sheet_data(path, 0, zone.text())
+        sheet = combo([(s, i) for i, s in enumerate(names)])
+        form.addRow(bi("シート", "Sheet"), sheet)
+    elif suffix in (".txt", ".tsv") or (not raw and suffix == ".csv"):
+        delimiter = combo([
+            (bi("自動", "Automatic"), "auto"),
+            (bi("カンマ", "Comma"), ","),
+            (bi("タブ", "Tab"), "\t"),
+            (bi("セミコロン", "Semicolon"), ";"),
+            (bi("空白", "Space"), " "),
+        ])
+        delimiter.setCurrentIndex({".tsv": 2, ".csv": 1}.get(suffix, 0))
+        form.addRow(bi("区切り", "Delimiter"), delimiter)
+
+    def layout_settings():
+        return dict(
+            sheet=sheet.currentData() if sheet else 0,
+            delimiter=delimiter.currentData() if delimiter else None,
+        )
+
     start, end = QSpinBox(), QSpinBox()
-    start.setRange(1, 1000000)
-    end.setRange(1, 1000000)
+    start.setRange(1, 1048576)
+    end.setRange(1, 1048576)
     form.addRow(bi("データ開始行", "First data row"), start)
     if raw:
         labels = [
             bi("緯度", "Latitude"),
             bi("経度", "Longitude"),
-            bi("水深 (m)", "Depth (m)"),
+            bi("水深", "Depth"),
             bi("水温 (℃)・任意", "Temperature (°C), optional"),
             bi("時刻", "Timestamp"),
         ]
-        examples = list(islice(io.csv_source(path), 4096))
-        sample = examples[:25]
-        if not sample or max(map(len, sample)) > 26:
-            raise ValueError(
-                bi(
-                    "1～26列のCSVを指定してください。",
-                    "Select CSV with 1–26 columns.",
-                )
-            )
+        examples = []
         unit = combo(
             [
                 (
@@ -104,8 +162,41 @@ def dialog(plugin):
                 ),
                 ("UNIX ms", "ms"),
                 ("UNIX s", "s"),
+                (bi("日時1列（ISO・Excel）", "Date and time"), "datetime"),
+                (bi("日付と時刻が別の列", "Separate date and time"), "split"),
             ]
         )
+        unit.setObjectName("soundingTimeFormat")
+        form.addRow(bi("時刻形式", "Time format"), unit)
+        depths = {}
+        units = QWidget()
+        array = QHBoxLayout(units)
+        array.setContentsMargins(0, 0, 0, 0)
+        for label, factor in (("m", 1.0), ("cm", 0.01), ("mm", 0.001)):
+            button = QRadioButton(label)
+            depths[factor] = button
+            array.addWidget(button)
+        form.addRow(bi("水深の単位", "Depth unit"), units)
+        date_field = []
+
+        def split_date():
+            split = unit.currentData() == "split"
+            if split and not date_field:
+                control = QComboBox()
+                control.setObjectName("soundingDate")
+                form.addRow(bi("日付", "Date"), control)
+                date_field.append(control)
+            if date_field:
+                control = date_field[0]
+                control.setVisible(split)
+                form.labelForField(control).setVisible(split)
+                control.clear()
+                control.addItem("—", None)
+                for i in range(preview.columnCount()):
+                    control.addItem(chr(65 + i), i)
+
+        unit.currentIndexChanged.connect(split_date)
+    if raw and plugin is not None:
         method = combo(
             [
                 (bi("方式未確認", "Unspecified"), "unknown"),
@@ -116,7 +207,6 @@ def dialog(plugin):
         zero = QCheckBox(
             bi("(0,0) を実座標として使用", "Allow actual (0,0) coordinates")
         )
-        form.addRow(bi("時刻単位", "Time unit"), unit)
         form.addRow(bi("測量方式", "Survey type"), method)
         form.addRow(zero)
         zoom = QCheckBox(
@@ -127,16 +217,13 @@ def dialog(plugin):
         )
         zoom.setChecked(True)
         form.addRow(zoom)
-    else:
+    if not raw:
         labels = [
             bi("日付列・任意", "Date, optional"),
             bi("時刻または日時", "Time or date and time"),
             bi("水位", "Level"),
             bi("水面標高・任意", "Surface elevation, optional"),
         ]
-        names, _ = io.sheet_data(path, 0, zone.text())
-        sheet = combo([(s, i) for i, s in enumerate(names)])
-        form.addRow(bi("シート", "Sheet"), sheet)
         form.addRow(bi("データ終了行", "Last data row"), end)
         date = QLineEdit()
         date.setPlaceholderText("YYYY-MM-DD")
@@ -159,13 +246,13 @@ def dialog(plugin):
         form.addRow(as_el)
         sheet_rows = {}
     boxes = [QComboBox() for _ in labels]
-    for label, box in zip(labels, boxes):
+    for index, (label, box) in enumerate(zip(labels, boxes)):
+        box.setObjectName("column" + str(index))
         form.addRow(label, box)
     hint = QLabel(
         bi(
-            "先頭25行まで表示。単位・日付・列を確認してください。原本のコピーと列設定を保存します。",
-            "First 25 rows. Verify units, date and columns. "
-            "A copy and the mapping will be retained.",
+            "先頭25行まで表示。単位・日付・列を確認してください。",
+            "First 25 rows. Verify units, dates and columns.",
         )
     )
     default_hint = hint.text()
@@ -174,9 +261,13 @@ def dialog(plugin):
     buttons = QHBoxLayout()
     layout.addLayout(buttons)
     go, cancel = (
-        QPushButton(bi("確認して登録", "Review and import")),
+        QPushButton(
+            bi("確認して登録", "Review and import") if plugin is not None
+            else bi("確認して使用", "Review and use")
+        ),
         QPushButton(bi("取消", "Cancel")),
     )
+    go.setObjectName("confirmMapping")
     buttons.addWidget(go)
     buttons.addWidget(cancel)
     cancel.clicked.connect(d.reject)
@@ -215,11 +306,34 @@ def dialog(plugin):
                 item.setToolTip(escape(str(value)[:100]))
         preview.resizeColumnsToContents()
 
+    def update_examples():
+        width = preview.columnCount()
+        values = _examples(examples[start.value() - 1:], width)
+        formatted = [f"{chr(65+i)}  ({v})" for i, v in enumerate(values)]
+        preview.setHorizontalHeaderLabels(formatted)
+        for field in boxes:
+            for j, value in enumerate(formatted, 1):
+                field.setItemText(j, value)
+        preview.resizeColumnsToContents()
+
     def refresh():
         go.setEnabled(False)
         hint.setText(default_hint)
         if raw:
-            rows = sample
+            source = io.raw_rows(path, zone=zone.text(), **layout_settings())
+            examples.clear()
+            first_rows = list(islice(source, 4096))
+            for record in first_rows:
+                examples.append([str(v) for v in record[:27]])
+            rows = examples[:25]
+            if not rows or not 1 <= max(map(len, rows)) <= 26:
+                preview.clear()
+                preview.setRowCount(0)
+                hint.setText(bi(
+                    "先頭25行で1～26列のデータを確認してください。",
+                    "Check the first 25 rows for 1–26 data columns.",
+                ))
+                return
             offset = next(
                 (
                     i
@@ -229,13 +343,25 @@ def dialog(plugin):
                 0,
             )
             try:
-                first, cols = io.obs.infer(rows[offset])
+                first, cols = io.sounding_header(rows[offset])
                 first += offset
             except (TypeError, ValueError):
                 first, cols = offset + 1, [None] * 5
+            unit.setCurrentIndex(0)
+            if cols[4] is not None and first <= len(first_rows):
+                try:
+                    stamp = first_rows[first - 1][cols[4]]
+                    tz = io.c.parse_timezone(zone.text())[0]
+                    io.combined_time(stamp, tz)
+                except (IndexError, ValueError, TypeError, OverflowError):
+                    pass
+                else:
+                    unit.setCurrentIndex(unit.findData("datetime"))
         else:
             sheet_rows.clear()
-            _, data = io.sheet_data(path, sheet.currentData(), zone.text())
+            names, data = io.sheet_data(
+                path, zone=zone.text(), **layout_settings()
+            )
             if not data:
                 preview.clear()
                 preview.setRowCount(0)
@@ -251,7 +377,8 @@ def dialog(plugin):
                 )
                 return
             first, cols, title = io.suggest(
-                data, sheet.currentText(), io.c.parse_timezone(zone.text())[0]
+                data, names[layout_settings()["sheet"]],
+                io.c.parse_timezone(zone.text())[0],
             )
             as_el.setChecked(io.elevation_header(data, first, cols[2]))
             date.setText(title)
@@ -283,20 +410,15 @@ def dialog(plugin):
                 text = str(value)
                 preview.setItem(i, j, QTableWidgetItem(text[:100]))
         if raw:
-
-            def update_examples():
-                values = _examples(examples[start.value() - 1:], len(letters))
-                preview.setHorizontalHeaderLabels(
-                    [f"{k}  ({v})" for k, v in zip(letters, values)]
-                )
-                for field in boxes:
-                    for j, value in enumerate(values, 1):
-                        field.setItemText(j, f"{letters[j - 1]}  ({value})")
-                preview.resizeColumnsToContents()
-
-            start.valueChanged.connect(update_examples)
-            hint.setWordWrap(True)
+            split_date()
+            small = io._small_height_unit(rows[:max(1, first - 1)])
+            for factor, button in depths.items():
+                button.setAutoExclusive(False)
+                button.setChecked(not small and factor == 1.0)
+                button.setAutoExclusive(True)
             hint.setText(
+                bi("cm・mm の表記があります。水深の単位を選択してください。",
+                   "Found cm or mm. Choose a depth unit.") if small else
                 bi(
                     "先頭25行を表示。括弧内は先頭4096行内の開始行以降で多い整数部"
                     "（0値・空欄・−9999を除外した参考値）。列と単位を確認してください。",
@@ -341,14 +463,22 @@ def dialog(plugin):
                         "Missing or duplicate required field.",
                     )
                 )
-            spec = dict(start=start.value(), columns=cols)
+            spec = dict(
+                start=start.value(), columns=cols, zone=tz, **layout_settings()
+            )
             if raw:
-                spec.update(type="csv", unit=unit.currentData())
-                example = next(
-                    islice(io.csv_source(path), start.value() - 1, None), []
+                factor = next(
+                    (k for k, b in depths.items() if b.isChecked()), None
                 )
-                _, record, status = io.obs.canonical(
-                    example, cols, unit.currentData()
+                if factor is None:
+                    raise ValueError(bi("水深の単位を選択", "Choose a depth unit."))
+                spec.update(type="csv", unit=unit.currentData(), factor=factor)
+                if unit.currentData() == "split":
+                    spec["date_column"] = date_field[0].currentData()
+                rows = io.raw_rows(path, zone=tz, **layout_settings())
+                example = next(islice(rows, start.value() - 1, None), [])
+                _, record, status = io.sounding(
+                    example, spec, w.c.parse_timezone(tz)[0]
                 )
                 text = (
                     f"WGS84 ({record[0]}, {record[1]}) [{status}]\n"
@@ -374,15 +504,13 @@ def dialog(plugin):
                     )
                 spec.update(
                     type="water",
-                    zone=tz,
                     level_is_el=as_el.isChecked(),
-                    sheet=sheet.currentData(),
                     end=end.value(),
                     date=date.text().strip(),
                     factor=scale.currentData(),
                     rollover=rollover.isChecked(),
                 )
-                _, data = io.sheet_data(path, sheet.currentData(), tz)
+                _, data = io.sheet_data(path, zone=tz, **layout_settings())
                 specified = io.combined_column(
                     data, start.value(), cols, io.c.parse_timezone(tz)[0]
                 )
@@ -425,6 +553,15 @@ def dialog(plugin):
                 )
                 != QMessageBox.StandardButton.Yes
             ):
+                return
+            if w.sha(path) != expected:
+                raise ValueError(bi(
+                    "選択後にファイルが変わりました。選び直してください。",
+                    "Input changed. Reselect the file.",
+                ))
+            if plugin is None:
+                result.append(spec)
+                d.accept()
                 return
             dest = QFileDialog.getExistingDirectory(
                 d, bi("保存先", "Output directory"), plugin.directory
@@ -476,8 +613,12 @@ def dialog(plugin):
         except Exception as e:
             support.warn(d, e)
 
-    if not raw:
-        sheet.currentIndexChanged.connect(changed)
+    for control in (sheet, delimiter):
+        if control is not None:
+            control.currentIndexChanged.connect(changed)
+    if raw:
+        start.valueChanged.connect(update_examples)
+    else:
         for field in boxes[:2]:
             field.currentIndexChanged.connect(update_time)
         start.valueChanged.connect(update_time)
@@ -495,4 +636,7 @@ def dialog(plugin):
         )
     refresh()
     go.clicked.connect(submit)
-    d.exec()
+    answer = d.exec()
+    if answer == 2 and plugin is not None:
+        return "switch"
+    return result[0] if result else None

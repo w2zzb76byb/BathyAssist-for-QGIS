@@ -19,7 +19,7 @@ from . import xyz_import as xyz
 from . import analysis as a, water_merge as wm, survey_merge as sm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.22.0-dev5"
+VERSION = "0.22.0-dev6"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -524,11 +524,14 @@ def run(
     xyz_mappings=None,
     xyz_context=None,
     xyz_expected=None,
+    conversions=None,
     **kw,
 ):
     start = perf_counter()
     root = validate(parent)
     runid = uuid.uuid4().hex[:10]
+    if conversions:
+        conversions.verify()
     paths = list(map(Path, paths))
     hashes = [sha(p) for p in paths]
     if xyz_mappings is not None:
@@ -752,6 +755,13 @@ def run(
 
             for f in stage.rglob("processing_summary.json"):
                 a.save(f, relocate(read(f)))
+        if multi or merges:
+            from . import merged_layers
+
+            merged_layers.save(stage, m, water, originals, sizes, cancel)
+        if conversions:
+            conversions.verify()
+            m["input_conversions"] = conversions.records
         if mode == "demo":
             from .diagnostics import record
 
@@ -805,7 +815,9 @@ def ingest(
             if (mapping["type"] == "csv") != raw:
                 raise ValueError(_t("入力変更を検出"))
             original = stage / ("original" + path.suffix.lower())
-            if path.suffix.lower() not in (".csv", ".zip", ".xlsx"):
+            from .input_files import extensions
+
+            if path.suffix.lower() not in extensions(raw):
                 raise ValueError(_t("入力変更を検出"))
             shutil.copyfile(path, original)
             if (

@@ -30,6 +30,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .i18n import bi
+from .map_stack import Picker
 from . import agreement as ag
 from .agreement_ui import Thresholds
 from .plan import Plan, Rule, fit
@@ -379,7 +380,8 @@ class PlanDialog(QDialog):
         for w in self.findChildren(QDoubleSpinBox) + self.findChildren(
             QSpinBox
         ):
-            if w is not self.gap and not self.threshold.isAncestorOf(w):
+            if (w is not self.gap and not self.threshold.isAncestorOf(w)
+                    and not self.backdrops.isAncestorOf(w)):
                 w.valueChanged.connect(self.invalidate)
         self.threshold.changed.connect(self.audit)
         bounds = self.screen().availableGeometry()
@@ -413,32 +415,27 @@ class PlanDialog(QDialog):
         self.show_base.setObjectName("showBackground")
         self.show_base.setToolTip(
             bi(
-                "登録済みの空間レイヤから1つ選択します。",
-                "Choose one spatial layer from this project.",
+                "上ほど手前。QGISのレイヤパネルの順で重ねます。",
+                "Backgrounds follow the Layers panel, topmost first.",
             )
         )
-        self.background = QComboBox()
-        self.background.setObjectName("planBackground")
-        self.background.setMinimumContentsLength(12)
-        self.background.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
-        self.background.addItem(
-            bi("プロジェクトから選択", "Choose project layer"), None
-        )
+        self.backdrops = Picker(project_layers(), preview=True)
+        self.background = self.backdrops.rows[0][0]
         grid.addWidget(self.show_base, 0, 0)
-        grid.addWidget(self.background, 0, 1, 1, 3)
+        grid.addWidget(self.backdrops, 0, 1, 1, 3)
         self.fade = QSlider(Qt.Orientation.Horizontal)
         self.fade.setObjectName("backgroundTransparency")
         self.fade.setRange(0, 100)
         self.fade.setValue(35)
         self.fade_pct = QLabel()
-        grid.addWidget(QLabel(bi("透明度", "Transparency")), 1, 0)
+        grid.addWidget(QLabel(bi("全体の透明度", "Transparency")), 1, 0)
         grid.addWidget(self.fade, 1, 1, 1, 2)
         grid.addWidget(self.fade_pct, 1, 3)
         note = QLabel(
             bi(
+                "背景はレイヤパネルの順で、% は各層の不透明度です。\n"
                 "オンライン地図の表示時は配信元に範囲が伝わります。",
+                "Panel order. Each layer shows its opacity.\n"
                 "Online map requests reveal the viewed area to the provider.",
             )
         )
@@ -457,7 +454,6 @@ class PlanDialog(QDialog):
         hashes = {r["id"].split("/")[0] for r in self.records}
         for layer in project_layers():
             name = f"{layer.name()}  [{layer.id()[-5:]}]"
-            self.background.addItem(name, layer.id())
             if is_point(layer):
                 dots.append((layer, name))
         dots.sort(
@@ -531,7 +527,8 @@ class PlanDialog(QDialog):
         self.show_dots.toggled.connect(self.update_points)
         self.show_base.setEnabled(possible and self.background.count() > 1)
         self.show_base.toggled.connect(self.update_background)
-        self.background.currentIndexChanged.connect(self.update_background)
+        self.backdrops.selectionChanged.connect(self.update_background)
+        self.backdrops.opacityChanged.connect(self.update_background)
         self.fade.valueChanged.connect(self.update_background)
         self.update_background()
         self.update_points()
@@ -597,12 +594,10 @@ class PlanDialog(QDialog):
         self.credit = QLineEdit()
         self.credit.setObjectName("previewCredit")
         self.credit.setPlaceholderText(
-            bi("権利・出典を確認", "Check rights and credit")
+            bi("全背景の出典を入力", "Credit all selected layers")
         )
         self.credit.setMaxLength(160)
-        self.background.currentIndexChanged.connect(
-            lambda *_: self.credit.clear()
-        )
+        self.backdrops.selectionChanged.connect(self.credit.clear)
         grid.addWidget(QLabel(bi("PNG 背景出典", "PNG credit")), 10, 0)
         grid.addWidget(self.credit, 10, 1, 1, 3)
         grid.setRowStretch(11, 1)
@@ -614,8 +609,11 @@ class PlanDialog(QDialog):
 
     def update_background(self, *_):
         enabled = self.show_base.isChecked()
-        self.background.setEnabled(enabled)
-        key = self.background.currentData() if enabled else None
+        self.backdrops.setEnabled(enabled)
+        values = self.backdrops.values() if enabled else ()
+        key = values or None
+        if len(values) == 1 and values[0][1] == 100:
+            key = values[0][0]
         self.fade.setEnabled(bool(key))
         self.fade_pct.setText(f"{self.fade.value():3} %")
         opacity = 1.0 - self.fade.value() / 100.0

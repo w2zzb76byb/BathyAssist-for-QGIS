@@ -246,6 +246,7 @@ def attach(root, m):
             group = (
                 project.layerTreeRoot().findLayer(layers[0].id()).parent()
             )
+            groups.append(group)
             if m["area"].get("minlod"):
                 from .i18n import bi
                 from qgis.core import QgsFillSymbol
@@ -328,11 +329,17 @@ def attach(root, m):
                 " " + m["run_id"][:5],
                 prefix="BathyAssist / ",
             )
+        results = created[:]
+        if m.get("merged_inputs"):
+            from . import merged_layers
+
+            merged_layers.attach(root, m, created, groups)
         st.refresh()
         from .overlay import front
 
         front()
-        return created
+        # Preserve the numerical output list used by maps and handoffs.
+        return results
     except Exception:
         project.removeMapLayers([v.id() for v in created])
         for g in groups:
@@ -539,7 +546,13 @@ def snapshot(layer, path, mapping):
     return path
 
 
-def original(layer):
+def original(layer, *, parts=False):
+    if layer and layer.customProperty("bathyassist/merged", ""):
+        from . import merged_layers
+
+        if role(layer) == "raw" and not parts:
+            return merged_layers.raw_source(layer)
+        return merged_layers.original(layer)
     if (
         not isinstance(layer, QgsVectorLayer)
         or not layer.isValid()

@@ -39,7 +39,7 @@ Check usage rights and enter the background credit before PNG export. The save d
 
 ### 0.20.0　地図を見ながら計画条件を比較
 
-「05 横断面解析 → 計画測線の人工デモ」または元候補から「計画条件で比較」を開きます。左の「背景・測点・寸法」で背景地図をオンにし、プロジェクトに登録したレイヤを1つ選びます。背景は最初はオフです。透明度0%は元の濃さ、100%は非表示です。オンライン地図では配信元に表示範囲が伝わります。提供元の利用条件・出典表示を確認してください。デモ座標は架空で、実際の川とは対応しません。
+「05 横断面解析 → 計画測線の人工デモ」または元候補から「計画条件で比較」を開きます。「背景・測点・寸法」で「背景地図」（初期設定はオフ）にチェックを入れ、登録済みのレイヤを選びます。ほかに候補があれば「＋ 背景を追加（任意）」が現れます。QGISのレイヤパネルで上にあるものほど手前です。1枚なら「全体の透明度」で調整します（0%は元の濃さ、100%は非表示）。複数枚なら下の画像が透けるように、初期設定では一番下を不透明度100%、その上の各層を70%にします。個別に変えた値はダイアログを閉じるまでレイヤごとに保持します。PNG保存時は選んだ背景全ての出典を合わせて160字以内で入力します。オンライン地図では配信元に表示範囲が伝わります。提供元の利用条件・出典表示を確認してください。デモ座標は架空で、実際の川とは対応しません。
 
 測点レイヤは複数選べます。今版で検出した候補と同じ原本の測点レイヤがあれば自動選択します。旧版・再読込時は空の一時レイヤを避け、測点レイヤを選び直してください。表示中の点は採否判定前で、計算対象を指定する機能ではありません。測線間隔は平行な計画測線の軸の垂直距離、測線長は計画測線の端点間距離です。値の単位は m。計画測線（調整後）をオフにすると寸法と抽出帯も消えます。混雑時は下表で数値を確認します。表の行を選ぶと対応する測線が赤紫になります。地図上でホイール拡大縮小、左ドラッグ移動、全体表示が使えます。
 
@@ -47,7 +47,7 @@ Check usage rights and enter the background credit before PNG export. The save d
 
 ### 0.20.0　Interactive plan preview
 
-Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab choose a project background (off by default), transparency (0% original, 100% hidden) and sounding layers. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
+Open **05 → Survey plan demo** or select original candidates and open **Compare plans**. In the second tab, enable **Background** (off by default) and choose a project layer. If another layer is available, **+ Add background (optional)** appears. The top entry in the QGIS Layers panel draws in front. The transparency slider affects the entire stack (0% original, 100% hidden). With multiple layers the bottom starts at 100% opacity and upper layers at 70% so the lower image shows through. Each manual opacity setting stays with its layer until you close the dialog. Credit all backgrounds in the PNG credit field (160 characters total). Choose sounding layers separately. Online maps can disclose the viewed area to providers. Check usage and attribution terms. The artificial survey does not depict a real site.
 
 New detections can select matching candidate points by survey hash. Recheck point layers after reopening or upgrading. Overlay points are unfiltered, not the profile sample. Dimensions in metres show perpendicular spacing between parallel proposals and endpoint length. Turning off Plan hides dimensions and bands. Use the table when labels cannot fit. Select a row to highlight the corresponding line in magenta. Scroll to zoom, drag to pan and use Fit all to reset. Display controls affect the preview only and reset on reopening. Recalculate after editing planning constraints.
 

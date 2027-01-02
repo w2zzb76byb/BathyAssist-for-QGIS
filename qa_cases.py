@@ -17,5 +17,7 @@ CASES = (
     "bridge23 bridge23_en linked23 linked23_en "
     "storage24 storage24_en extent24 extent24_en "
     "capacity24 capacity24_en reservoir24 reservoir24_en "
-    "table25 table25_en crs25 crs25_en xyzui25 xyzui25_en flow25 flow25_en"
+    "table25 table25_en crs25 crs25_en xyzui25 xyzui25_en flow25 flow25_en "
+    "formats26 formats26_en merged26 merged26_en maps26 maps26_en "
+    "inputs26 inputs26_en"
 ).split()
