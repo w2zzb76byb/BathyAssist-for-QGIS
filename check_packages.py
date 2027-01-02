@@ -1,4 +1,4 @@
-"""QGIS Python. Supply the directory of trusted v0.22.0-dev4 \
+"""QGIS Python. Supply the directory of trusted v0.22.0-dev5 \
 installer and v0.7 examples."""
 
 import os
@@ -26,7 +26,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name in [
-            "BathyAssist_for_QGIS_v0.22.0-dev4.zip",
+            "BathyAssist_for_QGIS_v0.22.0-dev5.zip",
             "RiverXS_QGIS_v0.7-alpha_examples.zip",
         ]:
             p = Path(sys.argv[1]) / name

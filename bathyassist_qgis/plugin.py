@@ -51,7 +51,7 @@ class Plugin:
                         "site_zoom",
                     ),
                     (_t("水位観測表を追加"), "water"),
-                    (_t("補正済み全件CSV"), "import_points"),
+                    (_t("補正済み全件CSV") + " / XYZ", "import_points"),
                     (_t("既存の点を割当・取込"), "external"),
                     (_t("解析フォルダを再登録"), "reload"),
                     (_t("調査・処理概要"), "info"),

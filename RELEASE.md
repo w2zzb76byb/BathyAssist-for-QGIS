@@ -1,6 +1,10 @@
-# BathyAssist for QGIS 0.22.0-dev4
+# BathyAssist for QGIS 0.22.0-dev5
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
+
+## XYZ and horizontal CRS smoke test
+
+Check 01 registration and optional coordinate export, 03 bed gridding and 04 paired comparison. Confirm the first point with a known control. Exercise Japanese X north, signed depths, optional reference elevations, US survey feet, XLSX sheets, rejected invalid rows and saved surface reuse with distinct water elevations. Verify operation and table metadata. Recheck these paths in Windows Qt 6 before a release.
 
 ## Storage smoke test
 

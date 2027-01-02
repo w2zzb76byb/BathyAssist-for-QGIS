@@ -1,5 +1,10 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev5 · Experimental
+
+- 01・03・04 に補正済み XYZ 表の列割当と水平座標変換を追加しました。標高、正・負の水深、Z 単位、基準水面を指定できます。水位補正なしで面解析・貯水容量計算を行えます。鉛直基準は変換しません。
+- Select columns and horizontal CRS for corrected XYZ files in 01, 03 and 04. Export coordinates in a chosen CRS. Run bed and storage analysis with elevations or signed depths and a water level. No vertical datum transformation.
+
 ## 0.22.0-dev4 · Experimental
 
 - 03の河床標高図、04の面比較、07の一括解析で貯水容量を選べます。指定水位の湛水面積・容量・範囲、H–V / H–A 曲線、有効容量を出力します。

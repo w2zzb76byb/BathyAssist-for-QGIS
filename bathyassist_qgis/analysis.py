@@ -433,7 +433,9 @@ def compute(
                 None,
                 opt,
                 project,
-                sf.read_area(surveys[0], origin)[2],
+                sf.shared_reference([
+                    sf.read_area(survey, origin) for survey in surveys
+                ]),
             )
         with sf.policy.boundary_contact(contact_m):
             meta, product, support = sf.run(
@@ -500,7 +502,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.22.0-dev4",
+        plugin_version="0.22.0-dev5",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",

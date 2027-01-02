@@ -61,7 +61,17 @@ def adopt(root, review):
         m["method"] == "area"
         and m["datum"].strip()
         and m["evidence"].strip()
-        and before["refs"] == after["refs"] == [a["reference_m"]]
+        and (
+            before["refs"] == after["refs"] == [a["reference_m"]]
+            or (
+                a["reference_m"] is None
+                and any(s.get("xyz") for s in (before, after))
+                and all(
+                    s["xyz"]["datum"] == m["datum"] if s.get("xyz")
+                    else len(s["refs"]) == 1 for s in (before, after)
+                )
+            )
+        )
         and st.ordered(before, after)
     ):
         raise ValueError(

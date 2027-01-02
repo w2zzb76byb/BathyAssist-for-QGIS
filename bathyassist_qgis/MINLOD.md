@@ -1,6 +1,6 @@
 # 検出限界を使って河床の差を確認する
 
-BathyAssist for QGIS 0.22.0-dev4　試験版
+BathyAssist for QGIS 0.22.0-dev5　試験版
 
 ## 補正測点の不確かさと連携
 

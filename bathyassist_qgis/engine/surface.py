@@ -64,6 +64,7 @@ def read_area(s, origin):
         raise ValueError(_t("面測量の入力と登録ハッシュを確認してください。"))
     groups = defaultdict(list)
     refs = set()
+    xyz = False
     counts = Counter()
     with open(s.path, encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
@@ -76,32 +77,42 @@ def read_area(s, origin):
             raise ValueError(
                 _t("補正済み河床標高・品質フラグ付きのCSVが必要です。")
             )
+        xyz = "xyz_datum" in reader.fieldnames
+        if xyz:
+            from ..xyz_import import MARK
+
         for r in reader:
+            if xyz and (not s.datum or r["xyz_datum"] != s.datum
+                        or r["water_coverage"] != MARK):
+                raise ValueError(_t("高さ基準名が一致しません。"))
             counts["total"] += 1
             if r["gps_valid"] != "1":
                 counts["gps_invalid"] += 1
                 continue
-            if r["depth_valid"] != "1" or r["water_coverage"] != "in_range":
+            if (r["depth_valid"] != "1"
+                    or not xyz and r["water_coverage"] != "in_range"):
                 counts["depth_or_time_invalid"] += 1
                 continue
             if r["review_depth_flag"] != "0":
                 counts["review_or_missing"] += 1
                 continue
             try:
-                lat, lon, z, ref = map(
+                lat, lon, z = map(
                     float,
                     [
                         r["latitude"],
                         r["longitude"],
                         r["bed_el_m_provisional"],
-                        r["reference_el_m"],
                     ],
                 )
+                value = r["reference_el_m"]
+                ref = None if xyz and value == "" else float(value)
             except (ValueError, TypeError):
                 counts["invalid_number"] += 1
                 continue
             if (
-                not np.isfinite([lat, lon, z, ref]).all()
+                not np.isfinite([lat, lon, z]).all()
+                or (ref is not None and not np.isfinite(ref))
                 or abs(lat) > 90
                 or abs(lon) > 180
                 or ((lat, lon) == (0, 0) and not policy.zero.get())
@@ -120,7 +131,21 @@ def read_area(s, origin):
             for v in groups.values()
         ]
     )
+    if xyz:
+        counts["xyz_bed"] = counts["valid"]
     return xy, stats, refs.pop(), dict(counts)
+
+
+def shared_reference(data):
+    """Preserve sonar reference checks when comparing two bed grids."""
+    ref = data[0][2]
+    if ref != data[1][2]:
+        if not any(row[3].get("xyz_bed") for row in data):
+            raise ValueError(_t("参照水面が一致しないため比較保留です。"))
+        # XYZ is already in bed elevations in the checked common datum.
+        # Do not expose a shared depth surface when levels differ.
+        ref = None
+    return ref
 
 
 def point_masks(xy, opt, outer, holes):
@@ -400,9 +425,7 @@ def run(
     for poly in ([outer] if outer else []) + holes:
         validate_polygon(poly)
     data = [read_area(s, project.origin) for s in surveys]
-    ref = data[0][2]
-    if ref != data[1][2]:
-        raise ValueError(_t("参照水面が一致しないため比較保留です。"))
+    ref = shared_reference(data)
     state = (
         _t("確認根拠あり")
         if outer and surveys[0].datum and evidence.strip()

@@ -170,6 +170,8 @@ def attach(root, m):
                     "#067f9b",
                 ),
             ]
+            if s.get("xyz"):
+                levels = [(_t("通常"), '"gps_valid" = 1', "#067f9b")]
             for title, expr, color in levels:
                 if "categories" in s:
                     n = sum(

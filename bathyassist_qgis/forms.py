@@ -184,6 +184,8 @@ def ask(win, title, text, question=False, *, confirm=None):
 
 
 def details(s):
+    if s.get("xyz"):
+        return w.xyz.summary(s)
     n = s["total"]
     rows = [
         _t("調査日｜{0}  {1}").format(s["date"], " ～ ".join(s["local"])),
@@ -265,6 +267,8 @@ def report(m):
         "previous": _t("直前観測値"),
         "time-only": _t("時刻のみ"),
     }.get(m.get("water_method"), _t("登録データ"))
+    if all(s.get("xyz") for s in m["surveys"]):
+        method = bi("XYZ（補正済み）", "XYZ (corrected)")
     parts = [
         _t("調査日｜{0}\u3000測量方式｜{1}\u3000水位｜{2}").format(
             m["tag"], L.method_name(m), method
@@ -347,7 +351,10 @@ def report(m):
                 if single and stored_status(a["status"]) == _t("単日・暫定")
                 else stored_status(a["status"])
             )
-            + _t("\u3000参照水面 {0} m").format(a["reference_m"])
+            + (_t("\u3000参照水面 {0} m").format(a["reference_m"])
+               if a["reference_m"] is not None else bi(
+                   "　共通参照水面なし（標高）", "  Bed elevations only",
+               ))
         )
     if a:
         from .boundary_audit import describe
@@ -925,6 +932,7 @@ def show(plugin, result, style=None):
     if (
         ids
         and m.get("method") != "line"
+        and not any(s.get("xyz") for s in m["surveys"])
         and any(s.get("gps", 0) for s in m["surveys"])
     ):
         from .i18n import bi
@@ -1014,7 +1022,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev4")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev5")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -1037,7 +1045,14 @@ def process(plugin, mode, handoff=()):
 
         raw_inputs = survey_ui.Inputs(d, mode)
 
-    def file(label, ext="csv", value="", extra=None, raw_box=None):
+    mapped = mode in ("import", "area", "single")
+    if mapped:
+        from .xyz_bind import Inputs
+
+        xyz_files = Inputs(d, lambda: datum, lambda: survey)
+
+    def file(label, ext="csv", value="", extra=None, raw_box=None,
+             xyz_slot=None):
         row = QHBoxLayout()
         item = QLineEdit(value)
         row.addWidget(item)
@@ -1045,6 +1060,8 @@ def process(plugin, mode, handoff=()):
         row.addWidget(button)
         if extra:
             row.addWidget(extra)
+        if xyz_slot is not None:
+            xyz_files.bind(xyz_slot, item, row)
         if raw_box is not None:
             raw_inputs.bind(raw_box, item, button, row)
 
@@ -1057,6 +1074,8 @@ def process(plugin, mode, handoff=()):
                 else QFileDialog.getExistingDirectory(d, label)
             )
             if p:
+                if xyz_slot is not None:
+                    xyz_files.clear(xyz_slot)
                 item.setText(p)
 
         button.clicked.connect(choose)
@@ -1107,6 +1126,15 @@ def process(plugin, mode, handoff=()):
                 )
             )
         )
+    if mapped:
+        tip = QLabel(bi(
+            "XYZ… から補正済みの表を選ぶと、列・水平座標系・Z単位を指定できます。"
+            "座標変換のみの場合は 01 で別の出力座標系を選びます。",
+            "Use XYZ… to map a corrected table, horizontal CRS and Z unit. "
+            "Use 01 for coordinate export without gridding.",
+        ))
+        tip.setWordWrap(True)
+        form.addRow(tip)
     inputs = []
     for i in range(1 if mode == "single" else 2):
         label = [
@@ -1133,6 +1161,7 @@ def process(plugin, mode, handoff=()):
             if box
             else label,
             raw_box=box if raw else None,
+            xyz_slot=i if mapped else None,
         )
         if box:
             box.setObjectName("source" + str(i))
@@ -1149,6 +1178,7 @@ def process(plugin, mode, handoff=()):
             if raw:
                 raw_inputs.swap()
                 return
+            previous = list(xyz_files.choices) if mapped else None
             (x, a), (y, b) = inputs
             u, v = a.text(), b.text()
             if x:
@@ -1157,6 +1187,9 @@ def process(plugin, mode, handoff=()):
                 y.setCurrentIndex(k)
             a.setText(v)
             b.setText(u)
+            if mapped:
+                xyz_files.restore(0, previous[1])
+                xyz_files.restore(1, previous[0])
 
         rev = QPushButton(_t("比較元 ⇄ 比較先"))
         rev.clicked.connect(swap)
@@ -1651,16 +1684,24 @@ def process(plugin, mode, handoff=()):
                         else "linear", o.get("depth_u_m"))
                 for _ in groups
             ]
+        if mapped:
+            xyz_files.settings(paths, kw)
         with w.policy.scope(policies[0]):
             stats = [
-                w.describe(
+                xyz_files.describe(i, group[0], kw)
+                if mapped and xyz_files.choices[i] else w.describe(
                     group[0], raw, tz, clockval, wi, raw and sound.isChecked(),
                     collector,
                 ) if len(group) == 1 else w.describe_group(
                     group, tz, clockval, wi, sound.isChecked(), collector,
                 )
-                for group, collector in zip(groups, previews)
+                for i, (group, collector) in enumerate(zip(groups, previews))
             ]
+        if mapped:
+            for s in stats:
+                w.xyz.verify_datum(s, base, kind)
+            if "xyz_mappings" in kw:
+                kw["xyz_expected"] = [s.get("xyz_import") for s in stats]
         if wi and "sources" in wi:
             note.append(water_ui.summary(wi))
             for name, stat in zip(names, stats):
@@ -1688,8 +1729,10 @@ def process(plugin, mode, handoff=()):
             for digest in (s["source_hashes"] if "source_hashes" in s
                            else [s["sha256"]])
         ]
-        if len(set(hashes)) != len(paths):
-            raise ValueError(_t("同一データです。"))
+        w.xyz.distinct(hashes, {
+            i: s["xyz_import"] for i, s in enumerate(stats)
+            if "xyz_import" in s
+        })
         indices = range(len(stats))
         if individual:
             indices = sorted(indices, key=lambda j: stats[j]["local"])
@@ -1715,7 +1758,7 @@ def process(plugin, mode, handoff=()):
                 )
             )
         if area:
-            if single and (
+            if single and not stats[0].get("xyz") and (
                 not stats[0]["refs"]
                 or stats[0]["missing_bed"] == stats[0]["total"]
             ):
@@ -1728,11 +1771,21 @@ def process(plugin, mode, handoff=()):
                         "reference. Correct in 02 or map depths in 03.",
                     )
                 )
-            if not raw and (
-                any(len(s["refs"]) != 1 for s in stats)
-                or stats[0]["refs"] != stats[-1]["refs"]
-            ):
-                raise ValueError(_t("参照水面が不明または不一致です。"))
+            if not raw:
+                w.xyz.check_pair(stats)
+                if (any(s.get("xyz") for s in stats)
+                        and stats[0]["refs"] != stats[-1]["refs"]):
+                    note.append(bi(
+                        "基準水面が異なります。同じ高さ基準での底面標高を比較し、"
+                        "共通の水深は出力しません。",
+                        "Water references differ. Compare bed elevations "
+                        "on one vertical datum. No shared depth surface.",
+                    ))
+                if linked and any(s.get("xyz") for s in stats):
+                    raise minlod.LimitError(bi(
+                        "XYZには水位の誤差情報がありません。手動設定を選んでください。",
+                        "XYZ has no gauge budget. Use manual settings.",
+                    ))
             if not single:
                 if linked:
                     from .bed_limit import pair as linked_pair
@@ -1948,7 +2001,7 @@ def process(plugin, mode, handoff=()):
                 line = selected(sections)
                 L.checked(line)
                 kw["profiles"] = lines.confirmed(line)
-        if any(s["missing_time"] for s in stats):
+        if any(s["missing_time"] and not s.get("xyz") for s in stats):
             note.append(
                 _t(
                     "注意\u3000取得時刻の欠測あり。日付は時刻のある行のみで判定。"

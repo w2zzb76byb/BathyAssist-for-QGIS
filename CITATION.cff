@@ -6,7 +6,7 @@ authors:
   - family-names: Abe
     given-names: Ryuna
     orcid: "https://orcid.org/0009-0009-9637-5096"
-version: "0.22.0-dev4"
+version: "0.22.0-dev5"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/w2zzb76byb/BathyAssist-for-QGIS"
 url: "https://plugins.qgis.org/plugins/bathyassist_qgis/"

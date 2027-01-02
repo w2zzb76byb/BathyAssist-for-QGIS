@@ -15,10 +15,11 @@ from dataclasses import replace
 import numpy as np
 from osgeo import ogr, osr
 from .engine import policy
+from . import xyz_import as xyz
 from . import analysis as a, water_merge as wm, survey_merge as sm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.22.0-dev4"
+VERSION = "0.22.0-dev5"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"
@@ -194,6 +195,7 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False,
     total = len(items) if raw else len(rows)
     if not total:
         raise ValueError(_t("測点がありません。"))
+    external = None if raw else xyz.inspect_rows(rows)
     times = []
     original = []
     xy = []
@@ -220,7 +222,8 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False,
                 if str(r["depth_valid"]) != "1"
                 else (
                     "水位対象外"
-                    if not raw and r["water_coverage"] != "in_range"
+                    if not raw and not external
+                    and r["water_coverage"] != "in_range"
                     else (
                         "要確認"
                         if not raw and r["review_depth_flag"] != "0"
@@ -243,7 +246,7 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False,
             if collector and gps and valid:
                 collector.sample(times[-1])
         else:
-            inside = r["water_coverage"] == "in_range"
+            inside = bool(external) or r["water_coverage"] == "in_range"
             outside += int(not inside)
             review += int(r["review_depth_flag"] != "0")
 
@@ -264,7 +267,7 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False,
                 and inside
                 and r["review_depth_flag"] == "0"
                 and num("bed_el_m_provisional")
-                and num("reference_el_m")
+                and (bool(external) or num("reference_el_m"))
             )
     affected = 0
     if raw and water and water.get("gaps"):
@@ -277,12 +280,16 @@ def _describe(path, raw, zone, clock=0, water=None, sound=False,
     reasons = (Counter(items.reasons.values()) if raw else
                Counter(r["coordinate_status"] for r in rows
                        if r.get("coordinate_status") not in (None, "", "ok")))
+    period = dates(times, tz)
+    if external and external["date"]:
+        period["date"] = external["date"]
     return dict(
+        **({"xyz": external} if external else {}),
         coordinate_issues=dict(reasons),
         categories=categories,
         gap_rows=affected,
         raw=raw,
-        **dates(times, tz),
+        **period,
         original=dates(original, tz),
         zone=zone,
         total=total,
@@ -514,6 +521,9 @@ def run(
     cancel=lambda: False,
     progress=lambda s: None,
     survey_groups=None,
+    xyz_mappings=None,
+    xyz_context=None,
+    xyz_expected=None,
     **kw,
 ):
     start = perf_counter()
@@ -521,7 +531,17 @@ def run(
     runid = uuid.uuid4().hex[:10]
     paths = list(map(Path, paths))
     hashes = [sha(p) for p in paths]
-    if len(set(hashes)) != len(paths):
+    if xyz_mappings is not None:
+        counts = {"single": (1,), "area": (2,), "import": (1, 2)}
+        if (len(paths) not in counts.get(mode, ()) or water or correction
+                or method != "area" or kw.get("beds") or kw.get("qc_review")
+                or len(xyz_mappings) != len(paths)
+                or not any(xyz_mappings)):
+            raise ValueError(_t("河床面には面測量が必要です。"))
+        for m in xyz_mappings:
+            if m and m.get("datum") != kw.get("datum"):
+                raise ValueError(_t("高さ基準名が一致しません。"))
+    if len(set(hashes)) != len(paths) and not xyz_mappings:
         raise ValueError(_t("同一データです。"))
     multi = isinstance(water, wm.WaterSet)
     if multi:
@@ -585,7 +605,15 @@ def run(
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp) / "result"
         stage.mkdir()
-        if raw:
+        audits = {}
+        if xyz_mappings:
+            progress(sf.Step(bi("XYZ 座標変換", "XYZ conversion"), 1))
+            files, audits = xyz.prepare(
+                paths, xyz_mappings, stage, hashes, xyz_context, xyz_expected,
+                cancel,
+            )
+            xyz.distinct(hashes, audits)
+        elif raw:
             progress(sf.Step(_t("水位補正"), 1))
             m.update(
                 correction=opts,
@@ -642,6 +670,9 @@ def run(
         for i, p in enumerate(files or paths):
             progress(sf.Step(_t("全件スナップショット"), 5+6*i/len(files or paths)))
             item = describe(p, not files, zone, opts.get("clock", 0))
+            xyz.verify_datum(item, m["datum"], method)
+            if i in audits:
+                item["xyz_import"] = audits[i]
             tag = item["date"].replace("-", "")
             labels.append(tag)
             sid = uuid.uuid4().hex[:10]
@@ -659,17 +690,26 @@ def run(
                     raise ValueError(_t("CSVが処理中に変更されました。"))
                 full.append(dst)
                 item["csv"] = dst.relative_to(stage).as_posix()
-                if item["gps"] and (raw or mode in ("import", "demo")):
+                if item["gps"] and (
+                    raw or mode in ("import", "demo") or i in audits
+                ):
                     gp = sub / (tag + "_points.gpkg")
                     point_file(dst, gp, cancel)
                     item["points"] = gp.relative_to(stage).as_posix()
             if i in merges:
                 item["survey_merge"] = merges[i]
             m["surveys"].append(item)
+        if (any(s.get("xyz") for s in m["surveys"])
+                and len(paths) not in {
+                    "single": (1,), "area": (2,), "import": (1, 2),
+                }.get(mode, ())):
+            raise ValueError(_t("河床面には面測量が必要です。"))
         tag = ("_to_".join(labels) if len(labels) <= 2
                else f"{min(labels)}_{max(labels)}_{len(labels)}surveys")
         m["tag"] = tag
         if mode not in ("correct", "import"):
+            if any(s.get("xyz") for s in m["surveys"]):
+                xyz.check_pair(m["surveys"])
             kw["dates"] = [s["date"] for s in m["surveys"]]
             area = stage / "area"
             meta = a.compute(
