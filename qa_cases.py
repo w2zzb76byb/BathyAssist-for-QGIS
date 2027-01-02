@@ -14,5 +14,7 @@ CASES = (
     "extra gui_chain boundary acceptance units21 water22 water22_en "
     "sonar22 sonar22_en weights22 weights22_en combined22 combined22_en "
     "auto23 auto23_en gaugegui23 gaugegui23_en point23 point23_en "
-    "bridge23 bridge23_en linked23 linked23_en"
+    "bridge23 bridge23_en linked23 linked23_en "
+    "storage24 storage24_en extent24 extent24_en "
+    "capacity24 capacity24_en reservoir24 reservoir24_en"
 ).split()

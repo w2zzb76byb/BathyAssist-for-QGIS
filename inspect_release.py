@@ -16,7 +16,7 @@ repo = Path(__file__).resolve().parent
 dest = Path(sys.argv[1]).resolve()
 dest.mkdir(exist_ok=True, parents=True)
 pkg = "bathyassist_qgis"
-path = repo / "BathyAssist_for_QGIS_v0.22.0-dev3.zip"
+path = repo / "BathyAssist_for_QGIS_v0.22.0-dev4.zip"
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     inspect_zip(path, folder, repo / pkg)

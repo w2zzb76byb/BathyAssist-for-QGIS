@@ -301,6 +301,7 @@ def compute(
     normalize_edges=False,
     zone="+09:00",
     lod_spec=None,
+    storage_spec=None,
 ):
     from .engine.correction19 import parse_timezone
 
@@ -323,6 +324,10 @@ def compute(
             from .bed_limit import verify
 
             verify(paths, lod_spec, cancel)
+    if storage_spec is not None:
+        from . import storage_analysis
+
+        storage_analysis.check(storage_spec, datum, bool(beds))
     surveys = []
     for i, p in enumerate(paths):
         with Path(p).open(encoding="utf-8-sig", newline="") as stream:
@@ -495,7 +500,7 @@ def compute(
         else None
     )
     meta.update(
-        plugin_version="0.22.0-dev3",
+        plugin_version="0.22.0-dev4",
         reused=bool(beds),
         engine_version="0.2.9-beta",
         gis_crs="EPSG:4326",
@@ -531,6 +536,13 @@ def compute(
         if not cancel():
             lod_report.surface(
                 folder, delta, product[1], opt.h, record, dates
+            )
+    if storage_spec is not None:
+        progress(sf.Step(bi("貯水容量・湛水範囲", "Storage curves"), 61))
+        with sf.policy.boundary_contact(contact_m):
+            meta["storage"] = storage_analysis.write(
+                folder / "storage", meta, product, project, opt,
+                storage_spec, evidence, cancel,
             )
     save(folder / "metadata.json", meta)
     if persist:

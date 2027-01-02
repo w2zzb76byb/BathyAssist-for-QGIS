@@ -1,6 +1,10 @@
-# BathyAssist for QGIS 0.22.0-dev3
+# BathyAssist for QGIS 0.22.0-dev4
 
 Experimental · GPL-3.0-or-later · plugin ID `bathyassist_qgis`
+
+## Storage smoke test
+
+Use an isolated QGIS profile at normal and 150% scale. Test 03 with one survey, 04 with a pair of corrected CSVs and saved beds, then 07 with matching raw soundings. Verify the default remains off. Check the table at an off-step target against the polygon attributes and independent connected masks. Exercise a dry seed, breached sill, missing cells and an exclusion. Inspect both languages and compare exported figures, optional vertical offsets and grid scenarios. Recheck the shoreline before interpreting a supported estimate as full capacity.
 
 ## Linked uncertainty smoke test
 

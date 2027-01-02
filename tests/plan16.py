@@ -301,7 +301,7 @@ def exercise(root, window, project):
     report = json.loads(file.read_text(encoding="utf8"))
     assert report["context"]["planned_width"]
     assert report["settings"]["band_half_m"] == 2
-    assert report["version"] == "0.22.0-dev3"
+    assert report["version"] == "0.22.0-dev4"
     for sec in report["sections"]:
         m = sec["profiles"][0]["metadata"]
         csv_path = file.with_name(sec["file"] + "_1_sampling.csv")

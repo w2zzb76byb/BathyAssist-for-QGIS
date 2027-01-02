@@ -378,6 +378,10 @@ def report(m):
                 format(r["net_m3"], ".6f"),
             )
         )
+    if a.get("storage"):
+        from .storage_ui import summary as storage_summary
+
+        parts.insert(0, storage_summary(a["storage"]))
     if a.get("minlod"):
         from .lod_ui import caption
 
@@ -887,6 +891,23 @@ def show(plugin, result, style=None):
         + report(m)
     )
     v.addWidget(b)
+    if m.get("area", {}).get("storage", {}).get("charts"):
+        from .i18n import bi
+
+        def view_curves():
+            try:
+                pdf = w.resolve(folder, m, "area/storage/curves.pdf")
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf)))
+            except ValueError as exc:
+                from .support import warn
+
+                warn(win, exc)
+
+        curves = QPushButton(bi(
+            "H–V・H–A 曲線を開く（PDF）", "Open H–V and H–A curves (PDF)",
+        ))
+        curves.clicked.connect(view_curves)
+        v.addWidget(curves)
     op = QPushButton(_t("保存先を開く"))
     op.clicked.connect(
         lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
@@ -993,7 +1014,7 @@ def process(plugin, mode, handoff=()):
     raw = mode in ("correct", "batch")
     area = mode not in ("correct", "import")
     d = QDialog(win)
-    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev3")
+    d.setWindowTitle("BathyAssist for QGIS   0.22.0-dev4")
     if single:
         d.setWindowTitle("03 ｜ " + _t("河床標高図の作成（1回分の調査）"))
     d.resize(715, 590)
@@ -1268,6 +1289,10 @@ def process(plugin, mode, handoff=()):
 
             detection = Controls(eps)
             form.addRow(detection)
+        if mode in ("single", "area", "batch"):
+            from .storage_ui import Controls as StorageControls
+
+            storage_controls = StorageControls(form)
         lat = field(_t("原点緯度 °（空欄は自動）"), "", detail)
         lon = field(_t("原点経度 °"), "", detail)
         cfg = [
@@ -1790,6 +1815,11 @@ def process(plugin, mode, handoff=()):
                     region=L.polygon(selected(region), selected(exclude)),
                 )
             kw["opt"].validate()
+            if (mode in ("single", "area", "batch")
+                    and storage_controls.enable.isChecked()):
+                kw["storage_spec"] = storage_controls.read(
+                    kw["datum"], bool(beds), note
+                )
             kw["sensitivity"] = (
                 not single and not beds and sensitivity.isChecked()
             )

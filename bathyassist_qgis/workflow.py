@@ -18,7 +18,7 @@ from .engine import policy
 from . import analysis as a, water_merge as wm, survey_merge as sm
 from .engine import core, surface as sf, correction19 as c
 
-VERSION = "0.22.0-dev3"
+VERSION = "0.22.0-dev4"
 REQUIRED = (
     "latitude longitude gps_valid depth_valid water_coverage"
     " review_depth_flag reference_el_m bed_el_m_provisional source_row"

@@ -1,5 +1,11 @@
 # BathyAssist for QGIS
 
+## 0.22.0-dev4 · Experimental
+
+- 03の河床標高図、04の面比較、07の一括解析で貯水容量を選べます。指定水位の湛水面積・容量・範囲、H–V / H–A 曲線、有効容量を出力します。
+- 2時期は共通の有効格子で比較します。容量損失・減少率と、鉛直変動幅・格子・補間条件の影響を確認できます。範囲端や支持不足を明示します。
+- Optional connected storage curves and target inundation polygons in 03, 04 and 07. Compare active storage and losses over shared supported terrain. Inspect sensitivity to vertical offsets, interpolation and grid settings.
+
 ## 0.22.0-dev3 · Experimental
 
 - 自動重み付けを追加。各水位計の標準不確かさを指定するか、独立した3台以上の同時観測からランダム誤差を推定します。等重み、偏り・外れ値候補の診断も追加しました。

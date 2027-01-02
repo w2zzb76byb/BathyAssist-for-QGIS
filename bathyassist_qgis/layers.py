@@ -283,6 +283,43 @@ def attach(root, m):
                 project.addMapLayer(extra, False)
                 created.append(extra)
                 group.insertLayer(0, extra).setItemVisibilityChecked(False)
+            storage = m["area"].get("storage", {})
+            if "features" in storage:
+                from .i18n import bi
+                from qgis.core import QgsFillSymbol
+
+                path = w.resolve(root, m, "area/storage/inundation.gpkg")
+                name = bi("湛水範囲", "Inundation")
+                extra = QgsVectorLayer(
+                    str(path) + "|layername=inundation",
+                    f"{name}  H = {storage['target_m']:g} m  "
+                    + m["run_id"][:5], "ogr",
+                )
+                if (not extra.isValid()
+                        or extra.featureCount() != storage["features"]):
+                    raise ValueError(bi(
+                        "湛水範囲を読み込めません。",
+                        "Cannot load inundation polygons.",
+                    ))
+                symbols = QgsRuleBasedRenderer.Rule(None)
+                for side, color in zip("AB", ("#097eaa", "#e3782a")):
+                    if side == "B" and len(m["surveys"]) == 1:
+                        break
+                    symbol = QgsFillSymbol.createSimple({
+                        "color": color, "outline_color": color,
+                        "outline_width": "0.6",
+                        "outline_style": "solid" if side == "A" else "dash",
+                    })
+                    symbol.setOpacity(0.48)
+                    rule = QgsRuleBasedRenderer.Rule(symbol)
+                    rule.setFilterExpression(f"\"survey\" = '{side}'")
+                    rule.setLabel(f"{side}   {name}")
+                    symbols.appendChild(rule)
+                extra.setRenderer(QgsRuleBasedRenderer(symbols))
+                tag(extra, m, "inundation", -1)
+                project.addMapLayer(extra, False)
+                created.append(extra)
+                group.insertLayer(0, extra).setItemVisibilityChecked(False)
             st.remember(
                 group,
                 m["surveys"],
